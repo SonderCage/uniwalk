@@ -15,28 +15,46 @@
   <div id="panorama"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
-  <script>
-    const start = new URLSearchParams(window.location.search).get('start') || 'building-one';
-    const scenes = {
-      'building-one': {
+<script>
+  pannellum.viewer('panorama', {
+    default: {
+      firstScene: 'entrance',
+      sceneFadeDuration: 1000,
+      autoLoad: true,
+      hotSpotDebug: true
+    },
+    scenes: {
+      entrance: {
+        title: 'Campus Entrance',
         type: 'equirectangular',
-        panorama: ''
+        panorama: 'images/sample.jpg',
+        hotSpots: [
+          { pitch: -5, yaw: 90, type: 'scene',
+            text: 'Go to Hallway', sceneId: 'hallway' }
+        ]
       },
-      'building-two': {
+      hallway: {
+        title: 'Hallway',
         type: 'equirectangular',
-        panorama: ''
+        panorama: 'images/sample2.jpg',
+        hotSpots: [
+          { pitch: -5, yaw: -90, type: 'scene',
+            text: 'Back to Entrance', sceneId: 'entrance' },
+          { pitch: -5, yaw: 90, type: 'scene',
+            text: 'Go to Library', sceneId: 'library' }
+        ]
+      },
+      library: {
+        title: 'Library',
+        type: 'equirectangular',
+        panorama: 'images/sample3.jpg',
+        hotSpots: [
+          { pitch: -5, yaw: -90, type: 'scene',
+            text: 'Back to Hallway', sceneId: 'hallway' }
+        ]
       }
-    };
-
-    if (Object.prototype.hasOwnProperty.call(scenes, start)) {
-      pannellum.viewer('panorama', {
-        default: { firstScene: start },
-        scenes,
-        autoLoad: true
-      });
-    } else {
-      document.getElementById('panorama').textContent = 'That building is not available.';
     }
-  </script>
+  });
+</script>
 </body>
 </html>

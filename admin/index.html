@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard | UniWalk Admin</title>
+  <style>
+    body { margin:0; font-family:Arial, Helvetica, sans-serif; background:#f3f5f8; color:#1a1a1a; }
+    header { background:#1f3a5f; color:#fff; padding:1rem 2rem; display:flex;
+             justify-content:space-between; align-items:center; }
+    header h1 { margin:0; font-size:1.5rem; }
+    header button { background:#f2b705; border:0; padding:.5rem 1rem; border-radius:6px;
+                    font-weight:bold; cursor:pointer; }
+    main { max-width:900px; margin:2rem auto; padding:0 1rem; }
+    table { width:100%; border-collapse:collapse; background:#fff; border-radius:8px; overflow:hidden; }
+    th, td { padding:.75rem 1rem; text-align:left; border-bottom:1px solid #e1e5ea; }
+    th { background:#e8edf3; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>UniWalk Admin</h1>
+    <div>
+      <span id="who"></span>
+      <button id="logout">Log out</button>
+    </div>
+  </header>
+
+  <main>
+    <h2>Panorama Locations</h2>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Name</th><th>Image</th><th>Active</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </main>
+
+  <script>
+    async function load() {
+      const me = await fetch('/api/me');
+      if (!me.ok) { window.location.href = '/login.html'; return; }
+      const user = await me.json();
+      document.getElementById('who').textContent = 'Hello, ' + user.name + '  ';
+
+      const res = await fetch('/api/admin/nodes');
+      const nodes = await res.json();
+      const tbody = document.getElementById('rows');
+      tbody.innerHTML = '';
+      nodes.forEach(n => {
+        const tr = document.createElement('tr');
+        [n.node_id, n.node_name, n.image_path, n.is_active ? 'Yes' : 'No'].forEach(v => {
+          const td = document.createElement('td');
+          td.textContent = v;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('logout').addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      window.location.href = '/login.html';
+    });
+
+    load();
+  </script>
+</body>
+</html>

@@ -13,13 +13,24 @@
 
   <main class="hero">
     <section class="overview-card" aria-labelledby="overview-title">
-      <div class="overview-image" role="img"
-           aria-label="Overview photo of the campus building">
+      <div class="overview-image" role="group"
+           aria-label="Choose a building to begin the virtual tour">
+        <a class="building-node" id="building-one"
+           href="tour.html?start=building-one"
+           aria-label="Start the tour at Lyceum of the Philippines">
+          <span class="building-node-marker" aria-hidden="true">1</span>
+          <span class="building-node-label">Lyceum of the Philippines</span>
+        </a>
+        <a class="building-node" id="building-two"
+           href="tour.html?start=building-two"
+           aria-label="Start the tour at Arc Library">
+          <span class="building-node-marker" aria-hidden="true">2</span>
+          <span class="building-node-label">Arc Library</span>
+        </a>
       </div>
       <div class="overview-text">
         <h2 id="overview-title">Explore the Campus</h2>
-        <p>Take a 360° virtual tour of Lyceum of the Philippines University - Manila.</p>
-        <a class="btn" href="tour.html">Start Virtual Tour</a>
+        <p>Select one of the building nodes on the map to start the virtual tour.</p>
       </div>
     </section>
   </main>

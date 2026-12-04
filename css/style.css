@@ -25,6 +25,7 @@ body {
   background: linear-gradient(90deg, var(--primary-dark), var(--primary));
   border-bottom: 3px solid var(--accent);
   box-shadow: 0 4px 18px rgba(74, 10, 20, 0.35);
+  text-align: center;
 }
 
 .site-header h1 {
@@ -44,7 +45,7 @@ body {
 
 .overview-card {
   width: 100%;
-  max-width: 640px;
+  max-width: 760px;
   background: var(--white);
   border-radius: 12px;
   border: 2px solid var(--accent);
@@ -52,16 +53,59 @@ body {
 }
 
 .overview-image {
-  height: 280px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  color: var(--white);
+  position: relative;
+  aspect-ratio: 4 / 3;
   background:
-    linear-gradient(rgba(165, 28, 48, 0.16), rgba(116, 19, 31, 0.32)),
+    linear-gradient(rgba(165, 28, 48, 0.08), rgba(116, 19, 31, 0.18)),
     url("../images/overview.png") center / cover no-repeat,
     var(--primary);
+}
+
+.building-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--white);
+  text-decoration: none;
+  transform: translate(-50%, -50%);
+}
+
+#building-one { left: 40%; top: 55%; }
+#building-two { left: 72%; top: 57%; }
+
+.building-node-marker {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 3px solid var(--white);
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 4px var(--accent), 0 4px 12px rgba(0, 0, 0, 0.4);
+  font-size: 1.2rem;
+  font-weight: bold;
+}
+
+.building-node-label {
+  padding: 0.3rem 0.55rem;
+  border-radius: 4px;
+  background: var(--primary-dark);
+  font-size: 0.85rem;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.building-node:hover .building-node-marker,
+.building-node:focus-visible .building-node-marker {
+  background: var(--primary-dark);
+  box-shadow: 0 0 0 5px var(--accent), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.building-node:focus-visible {
+  outline: 3px solid var(--white);
+  outline-offset: 5px;
 }
 
 .overview-text { 
@@ -73,24 +117,4 @@ body {
 .overview-text h2 { 
     margin-top: 0; 
     color: var(--primary); 
-}
-
-.btn {
-  display: inline-block;
-  padding: 0.75rem 1.5rem;
-  background: var(--primary);
-  color: var(--white);
-  text-decoration: none;
-  border-radius: 6px;
-  font-weight: bold;
-  border: 1px solid var(--accent);
-}
-
-.btn:hover { 
-    background: var(--primary-dark); 
-}
-
-.btn:focus-visible { 
-    outline: 3px solid var(--accent); 
-    outline-offset: 3px; 
 }

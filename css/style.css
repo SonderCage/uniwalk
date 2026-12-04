@@ -1,0 +1,96 @@
+:root {
+  --primary: #a51c30;
+  --primary-dark: #74131f;
+  --accent: #d4af37;
+  --white: #fffdf8;
+  --text: #2b1a1d;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Arial, Helvetica, sans-serif;
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(rgba(226, 176, 183, 0.68), rgba(116, 19, 31, 0.45)),
+    url("../images/campus-background.png") center / cover no-repeat,
+    var(--primary);
+}
+
+.site-header {
+  padding: 1rem 2rem;
+  background: linear-gradient(90deg, var(--primary-dark), var(--primary));
+  border-bottom: 3px solid var(--accent);
+  box-shadow: 0 4px 18px rgba(74, 10, 20, 0.35);
+}
+
+.site-header h1 {
+  margin: 0;
+  color: var(--white);
+  font-size: 2rem;
+  letter-spacing: 1px;
+}
+
+.hero {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.overview-card {
+  width: 100%;
+  max-width: 640px;
+  background: var(--white);
+  border-radius: 12px;
+  border: 2px solid var(--accent);
+  overflow: hidden;
+}
+
+.overview-image {
+  height: 280px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--white);
+  background:
+    linear-gradient(rgba(165, 28, 48, 0.16), rgba(116, 19, 31, 0.32)),
+    url("../images/overview.png") center / cover no-repeat,
+    var(--primary);
+}
+
+.overview-text { 
+    padding: 1.5rem; 
+    color: var(--text); 
+    text-align: center;
+}
+
+.overview-text h2 { 
+    margin-top: 0; 
+    color: var(--primary); 
+}
+
+.btn {
+  display: inline-block;
+  padding: 0.75rem 1.5rem;
+  background: var(--primary);
+  color: var(--white);
+  text-decoration: none;
+  border-radius: 6px;
+  font-weight: bold;
+  border: 1px solid var(--accent);
+}
+
+.btn:hover { 
+    background: var(--primary-dark); 
+}
+
+.btn:focus-visible { 
+    outline: 3px solid var(--accent); 
+    outline-offset: 3px; 
+}

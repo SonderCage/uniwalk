@@ -3,24 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>UniWalk</title>
-  <link rel="stylesheet"
-    href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
-  <style>
-    html, body { margin: 0; height: 100%; }
-    #panorama { width: 100%; height: 100vh; }
-  </style>
+  <title>UniWalk | Virtual Campus Tour</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div id="panorama"></div>
+  <header class="site-header">
+    <h1>UniWalk</h1>
+  </header>
 
-  <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
-  <script>
-    pannellum.viewer('panorama', {
-      type: 'equirectangular',
-      panorama: 'images/sample.jpg',
-      autoLoad: true
-    });
-  </script>
+  <main class="hero">
+    <section class="overview-card" aria-labelledby="overview-title">
+      <div class="overview-image" role="img"
+           aria-label="Overview photo of the campus building">
+      </div>
+      <div class="overview-text">
+        <h2 id="overview-title">Explore the Campus</h2>
+        <p>Take a 360° virtual tour of Lyceum of the Philippines University - Manila.</p>
+        <a class="btn" href="tour.html">Start Virtual Tour</a>
+      </div>
+    </section>
+  </main>
 </body>
 </html>

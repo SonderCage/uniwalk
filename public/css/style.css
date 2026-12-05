@@ -73,3 +73,34 @@ body {
 
 .btn:hover { background: #16294a; }
 .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* ---------- Phone polish ---------- */
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.site-header {
+  padding-top: calc(1rem + env(safe-area-inset-top));
+  padding-left: calc(2rem + env(safe-area-inset-left));
+}
+
+.site-header h1 { font-size: clamp(1.5rem, 5vw, 2rem); }
+
+.overview-image { height: clamp(180px, 35vh, 280px); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+}
+
+@media (max-width: 480px) {
+  .site-header { padding-left: 1rem; padding-right: 1rem; }
+  .hero { padding: 1rem; }
+  .overview-text { padding: 1.25rem; }
+  .btn { display: flex; width: 100%; }
+}

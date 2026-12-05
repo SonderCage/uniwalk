@@ -7,11 +7,13 @@ const session = require('express-session');
 const multer = require('multer');
 const { v2: cloudinary } = require('cloudinary');
 const rateLimit = require('express-rate-limit');
+const compression = require('compression');
 
 const app = express();
 const isProd = process.env.NODE_ENV === 'production';
 if (isProd) app.set('trust proxy', 1); // Render sits behind a proxy
 app.use(express.json());
+app.use(compression());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(session({
   secret: process.env.SESSION_SECRET,
@@ -41,9 +43,18 @@ function requireAdmin(req, res, next) {
   res.redirect('/login.html');
 }
 
+// Cloudinary images are delivered resized and in a lighter format; other paths are left alone
+function optimizeImage(url, width) {
+  if (url && url.includes('res.cloudinary.com') && url.includes('/upload/')) {
+    return url.replace('/upload/', '/upload/f_auto,q_auto,w_' + width + ',c_limit/');
+  }
+  return url;
+}
+
 // Returns all nodes and arrows in the format Pannellum expects
 app.get('/api/scenes', async (req, res) => {
   try {
+    const width = req.query.size === 'small' ? 3072 : 4096;
     const [nodes] = await pool.query(
       'SELECT * FROM panorama_nodes WHERE is_active = TRUE ORDER BY node_id'
     );
@@ -54,7 +65,7 @@ app.get('/api/scenes', async (req, res) => {
       scenes[`node_${n.node_id}`] = {
         title: n.node_name,
         type: 'equirectangular',
-        panorama: n.image_path,
+        panorama: optimizeImage(n.image_path, width),
         hotSpots: []
       };
     });

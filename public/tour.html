@@ -8,39 +8,121 @@
     href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
   <style>
     [hidden] { display: none !important; }
-    html, body { margin: 0; height: 100%; font-family: Arial, Helvetica, sans-serif; }
-    #panorama { width: 100%; height: 100vh; }
-
-    .toolbar { position: fixed; top: 12px; left: 12px; z-index: 20; display: flex; gap: 8px; }
-    .tb-btn { background: #1f3a5f; color: #fff; border: 2px solid #fff; padding: .6rem 1rem;
-              border-radius: 6px; font-size: 1rem; font-weight: bold; text-decoration: none; cursor: pointer; }
-    .tb-btn:hover { background: #16294a; }
+    html, body { 
+      margin: 0; 
+      height: 100%; 
+      font-family: Arial, Helvetica, sans-serif; 
+    }
+    #panorama { 
+      width: 100%; 
+      height: 100vh; 
+    }
+    .toolbar { 
+      position: fixed; 
+      top: 12px; 
+      left: 12px; 
+      z-index: 20; 
+      display: flex; 
+      gap: 8px; 
+    }
+    .tb-btn { 
+      background: #1f3a5f; 
+      color: #fff; 
+      border: 2px solid #fff; 
+      padding: .6rem 1rem;
+      border-radius: 6px; 
+      font-size: 1rem; 
+      font-weight: bold; 
+      text-decoration: none; 
+      cursor: pointer; 
+    }
+    .tb-btn:hover { 
+      background: #16294a; 
+    }
     :is(.tb-btn, .drawer button, .drawer input, .drawer select, .card-close, .result-btn):focus-visible {
-      outline: 3px solid #f2b705; outline-offset: 2px; }
+      outline: 3px solid #f2b705; 
+      outline-offset: 2px; 
+    }
 
     /* Info markers inside the panorama */
-    .info-marker { width: 34px; height: 34px; border-radius: 50%; background: #f2b705;
+    .info-marker { width: 34px; height: 34px; border-radius: 50%; background: hsl(12, 91%, 45%);
                    border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); cursor: pointer;
                    display: block; text-align: center; line-height: 28px;
                    font: bold 18px Arial, sans-serif; color: #1a1a1a; }
-    .info-marker::before { content: "i"; }
-    .info-marker:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .info-marker::before { 
+      content: "i"; 
+    }
+    .info-marker:focus-visible { 
+      outline: 3px solid #fff; 
+      outline-offset: 3px; 
+    }
 
     /* Directory drawer */
-    .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 100%); z-index: 30;
-              background: #fff; box-shadow: -4px 0 16px rgba(0,0,0,.4); padding: 1rem;
-              display: flex; flex-direction: column; gap: .5rem; overflow: hidden; }
-    .drawer-head { display: flex; justify-content: space-between; align-items: center; }
-    .drawer-head h2 { margin: 0; }
-    .drawer label { font-weight: bold; font-size: .9rem; }
-    .drawer input, .drawer select { padding: .6rem; font-size: 1rem; border: 1px solid #888; border-radius: 6px; }
-    .drawer-head button { background: none; border: 0; font-size: 1.4rem; cursor: pointer; }
-    #results { list-style: none; margin: .5rem 0 0; padding: 0; overflow-y: auto; flex: 1; }
-    .result-btn { width: 100%; text-align: left; background: #f3f5f8; border: 1px solid #d5dbe3;
-                  border-radius: 8px; padding: .75rem; margin-bottom: .5rem; font-size: 1rem; cursor: pointer; }
-    .result-btn:hover { background: #e4eaf2; }
-    .result-btn small { display: block; color: #4a5565; margin-top: .2rem; }
-
+    .drawer { 
+      position: fixed; 
+      top: 0; 
+      right: 0; 
+      bottom: 0; 
+      width: min(360px, 100%); 
+      z-index: 30;
+      background: #fff; 
+      box-shadow: -4px 0 16px rgba(0,0,0,.4); 
+      padding: 1rem;
+      display: flex; 
+      flex-direction: column; 
+      gap: .5rem; 
+      overflow: hidden; 
+    }
+    .drawer-head { 
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center; 
+    }
+    .drawer-head h2 { 
+      margin: 0; 
+    }
+    .drawer label { 
+      font-weight: bold; 
+      font-size: .9rem; 
+    }
+    .drawer input, .drawer select { 
+      padding: .6rem; 
+      font-size: 1rem; 
+      border: 1px solid #888; 
+      border-radius: 6px; 
+    }
+    .drawer-head button { 
+      background: none; 
+      border: 0; 
+      font-size: 1.4rem; 
+      cursor: pointer; 
+    }
+    #results { 
+      list-style: none; 
+      margin: .5rem 0 0; 
+      padding: 0; 
+      overflow-y: auto; 
+      flex: 1; 
+    }
+    .result-btn { 
+      width: 100%; 
+      text-align: left; 
+      background: #f3f5f8; 
+      border: 1px solid #d5dbe3;
+      border-radius: 8px; 
+      padding: .75rem; 
+      margin-bottom: .5rem; 
+      font-size: 1rem; 
+      cursor: pointer; 
+    }
+    .result-btn:hover { 
+      background: #e4eaf2; 
+    }
+    .result-btn small { 
+      display: block; 
+      color: #4a5565; 
+      margin-top: .2rem; 
+    }
     /* Facility card */
     .backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55);
                 display: flex; align-items: center; justify-content: center; padding: 1rem; }

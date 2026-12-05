@@ -95,6 +95,52 @@
       </form>
       <p id="link-msg" class="msg" role="status"></p>
     </section>
+
+    <section aria-labelledby="fac-title">
+      <h2 id="fac-title">Facilities (offices, rooms, services)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Category</th><th>Location</th><th>Hours</th><th>Actions</th></tr></thead>
+          <tbody id="fac-rows"></tbody>
+        </table>
+      </div>
+
+      <form id="fac-form">
+        <input type="hidden" name="facility_id">
+        <label>Name
+          <input name="facility_name" required maxlength="120" placeholder="e.g. Registrar's Office">
+        </label>
+        <label>Category
+          <input name="category" required maxlength="50" list="cat-list" placeholder="e.g. Admissions">
+          <datalist id="cat-list">
+            <option value="Admissions"><option value="Academic"><option value="Student Services">
+          </datalist>
+        </label>
+        <label>Location (where the marker appears)
+          <select name="node_id" id="fac-node-select" required></select>
+        </label>
+        <label>Operating hours
+          <input name="operating_hours" maxlength="80" placeholder="e.g. Mon-Fri 8:00 AM - 5:00 PM">
+        </label>
+        <label>Contact details
+          <input name="contact_details" maxlength="150" placeholder="phone or email">
+        </label>
+        <label>Marker yaw (-180 to 180)
+          <input name="yaw" type="number" step="any" min="-180" max="180" value="0" required>
+        </label>
+        <label>Marker pitch (-90 to 90)
+          <input name="pitch" type="number" step="any" min="-90" max="90" value="0" required>
+        </label>
+        <label style="grid-column: 1 / -1">Description
+          <input name="description" placeholder="What does this office do?">
+        </label>
+        <div style="align-self:end" class="actions">
+          <button type="submit" id="fac-submit">Add facility</button>
+          <button type="button" id="fac-cancel" class="secondary" hidden>Cancel edit</button>
+        </div>
+      </form>
+      <p id="fac-msg" class="msg" role="status"></p>
+    </section>
   </main>
 
   <script>
@@ -176,7 +222,7 @@
       });
 
       // fill the two dropdowns in the arrow form
-      ['source-select', 'target-select'].forEach(id => {
+      ['source-select', 'target-select', 'fac-node-select'].forEach(id => {
         const sel = document.getElementById(id);
         sel.innerHTML = '';
         nodes.forEach(n => {
@@ -207,9 +253,81 @@
       });
     }
 
+  const facForm = document.getElementById('fac-form');
+
+    function resetFacForm() {
+      facForm.reset();
+      facForm.elements.facility_id.value = '';
+      document.getElementById('fac-submit').textContent = 'Add facility';
+      document.getElementById('fac-cancel').hidden = true;
+    }
+
+    function startEdit(f) {
+      const el = facForm.elements;
+      el.facility_id.value = f.facility_id;
+      el.facility_name.value = f.facility_name;
+      el.category.value = f.category;
+      el.node_id.value = f.node_id;
+      el.operating_hours.value = f.operating_hours || '';
+      el.contact_details.value = f.contact_details || '';
+      el.description.value = f.description || '';
+      el.yaw.value = f.yaw ?? 0;
+      el.pitch.value = f.pitch ?? 0;
+      document.getElementById('fac-submit').textContent = 'Save changes';
+      document.getElementById('fac-cancel').hidden = false;
+      facForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.facility_name.focus();
+    }
+
+    async function loadFacilities() {
+      const list = await api('/api/admin/facilities');
+      const tbody = document.getElementById('fac-rows');
+      tbody.innerHTML = '';
+      list.forEach(f => {
+        const tr = document.createElement('tr');
+        tr.append(cell(f.facility_name), cell(f.category), cell(f.node_name), cell(f.operating_hours || ''));
+        const td = document.createElement('td');
+        const wrap = document.createElement('div');
+        wrap.className = 'actions';
+        wrap.append(
+          button('Edit', 'secondary', () => startEdit(f)),
+          button('Delete', 'danger', async () => {
+            if (!window.confirm('Delete "' + f.facility_name + '"?')) return;
+            try {
+              await api('/api/admin/facilities/' + f.facility_id, { method: 'DELETE' });
+              refresh();
+            } catch (e) { show('fac-msg', e.message, false); }
+          })
+        );
+        td.append(wrap);
+        tr.append(td);
+        tbody.append(tr);
+      });
+    }
+
+    facForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(facForm));
+      const id = body.facility_id;
+      delete body.facility_id;
+      try {
+        await api(id ? '/api/admin/facilities/' + id : '/api/admin/facilities', {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        resetFacForm();
+        show('fac-msg', id ? 'Facility updated.' : 'Facility added.', true);
+        refresh();
+      } catch (err) { show('fac-msg', err.message, false); }
+    });
+
+    document.getElementById('fac-cancel').addEventListener('click', resetFacForm);
+  
     async function refresh() {
       await loadNodes();
       await loadLinks();
+      await loadFacilities();
     }
 
     document.getElementById('node-form').addEventListener('submit', async (e) => {

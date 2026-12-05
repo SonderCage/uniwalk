@@ -283,5 +283,123 @@ app.get('/api/facilities', async (req, res) => {
   }
 });
 
+// ---------- Facilities (admin) ----------
+function parseFacility(b) {
+  const f = {
+    node_id: Number(b.node_id),
+    facility_name: (b.facility_name || '').trim(),
+    category: (b.category || '').trim(),
+    description: (b.description || '').trim() || null,
+    operating_hours: (b.operating_hours || '').trim() || null,
+    contact_details: (b.contact_details || '').trim() || null,
+    yaw: Number(b.yaw),
+    pitch: Number(b.pitch)
+  };
+  if (!Number.isInteger(f.node_id)) return { error: 'Choose a location' };
+  if (!f.facility_name || !f.category) return { error: 'Name and category are required' };
+  if (f.facility_name.length > 120 || f.category.length > 50 ||
+      (f.operating_hours || '').length > 80 || (f.contact_details || '').length > 150) {
+    return { error: 'One of the fields is too long' };
+  }
+  if (!Number.isFinite(f.yaw) || f.yaw < -180 || f.yaw > 180) return { error: 'Yaw must be between -180 and 180' };
+  if (!Number.isFinite(f.pitch) || f.pitch < -90 || f.pitch > 90) return { error: 'Pitch must be between -90 and 90' };
+  return { f };
+}
+
+app.get('/api/admin/facilities', requireAdmin, async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT f.*, n.node_name, h.yaw, h.pitch
+       FROM facilities f
+       JOIN panorama_nodes n ON n.node_id = f.node_id
+       LEFT JOIN info_hotspots h ON h.facility_id = f.facility_id
+       ORDER BY f.facility_name`
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to load facilities' });
+  }
+});
+
+app.post('/api/admin/facilities', requireAdmin, async (req, res) => {
+  const { f, error } = parseFacility(req.body);
+  if (error) return res.status(400).json({ error });
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [result] = await conn.query(
+      `INSERT INTO facilities (node_id, facility_name, category, description, operating_hours, contact_details)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [f.node_id, f.facility_name, f.category, f.description, f.operating_hours, f.contact_details]
+    );
+    await conn.query(
+      'INSERT INTO info_hotspots (node_id, facility_id, yaw, pitch) VALUES (?, ?, ?, ?)',
+      [f.node_id, result.insertId, f.yaw, f.pitch]
+    );
+    await conn.commit();
+    res.status(201).json({ facility_id: result.insertId });
+  } catch (err) {
+    await conn.rollback();
+    console.error(err);
+    if (err.code === 'ER_NO_REFERENCED_ROW_2') return res.status(400).json({ error: 'That location does not exist' });
+    res.status(500).json({ error: 'Failed to add facility' });
+  } finally {
+    conn.release();
+  }
+});
+
+app.put('/api/admin/facilities/:id', requireAdmin, async (req, res) => {
+  const { f, error } = parseFacility(req.body);
+  if (error) return res.status(400).json({ error });
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [upd] = await conn.query(
+      `UPDATE facilities SET node_id = ?, facility_name = ?, category = ?, description = ?,
+              operating_hours = ?, contact_details = ?
+       WHERE facility_id = ?`,
+      [f.node_id, f.facility_name, f.category, f.description, f.operating_hours, f.contact_details, req.params.id]
+    );
+    if (!upd.affectedRows) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Facility not found' });
+    }
+    const [existing] = await conn.query('SELECT hotspot_id FROM info_hotspots WHERE facility_id = ?', [req.params.id]);
+    if (existing.length) {
+      await conn.query(
+        'UPDATE info_hotspots SET node_id = ?, yaw = ?, pitch = ? WHERE facility_id = ?',
+        [f.node_id, f.yaw, f.pitch, req.params.id]
+      );
+    } else {
+      await conn.query(
+        'INSERT INTO info_hotspots (node_id, facility_id, yaw, pitch) VALUES (?, ?, ?, ?)',
+        [f.node_id, req.params.id, f.yaw, f.pitch]
+      );
+    }
+    await conn.commit();
+    res.json({ ok: true });
+  } catch (err) {
+    await conn.rollback();
+    console.error(err);
+    if (err.code === 'ER_NO_REFERENCED_ROW_2') return res.status(400).json({ error: 'That location does not exist' });
+    res.status(500).json({ error: 'Failed to update facility' });
+  } finally {
+    conn.release();
+  }
+});
+
+app.delete('/api/admin/facilities/:id', requireAdmin, async (req, res) => {
+  try {
+    await pool.query('DELETE FROM facilities WHERE facility_id = ?', [req.params.id]); // marker is removed too
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to delete facility' });
+  }
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`UniWalk running at http://localhost:${PORT}`));

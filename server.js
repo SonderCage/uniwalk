@@ -4,6 +4,9 @@ const mysql = require('mysql2/promise');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 const session = require('express-session');
+const multer = require('multer');
+const crypto = require('crypto');
+const fs = require('fs');
 
 const app = express();
 app.use(express.json());
@@ -113,6 +116,133 @@ app.get('/api/admin/nodes', requireAdmin, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to load nodes' });
+  }
+});
+
+// ---------- Image upload settings ----------
+const uploadDir = path.join(__dirname, 'public', 'images', 'uploads');
+fs.mkdirSync(uploadDir, { recursive: true });
+
+const ALLOWED = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: uploadDir,
+    // random file names, so nobody can overwrite files or guess paths
+    filename: (req, file, cb) =>
+      cb(null, crypto.randomBytes(12).toString('hex') + ALLOWED[file.mimetype])
+  }),
+  limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB
+  fileFilter: (req, file, cb) => cb(null, Boolean(ALLOWED[file.mimetype]))
+});
+
+function removeUpload(imagePath) {
+  if (imagePath && imagePath.startsWith('images/uploads/')) {
+    fs.unlink(path.join(__dirname, 'public', imagePath), () => {});
+  }
+}
+
+// ---------- Locations (nodes) ----------
+app.post('/api/admin/nodes', requireAdmin, upload.single('image'), async (req, res) => {
+  try {
+    const name = (req.body.node_name || '').trim();
+    const area = (req.body.building_area || '').trim();
+    if (!name || !req.file) {
+      if (req.file) removeUpload('images/uploads/' + req.file.filename);
+      return res.status(400).json({ error: 'A name and a JPG, PNG or WebP image are required' });
+    }
+    const [result] = await pool.query(
+      'INSERT INTO panorama_nodes (node_name, building_area, image_path) VALUES (?, ?, ?)',
+      [name, area || null, 'images/uploads/' + req.file.filename]
+    );
+    res.status(201).json({ node_id: result.insertId });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to add location' });
+  }
+});
+
+app.put('/api/admin/nodes/:id', requireAdmin, async (req, res) => {
+  try {
+    const name = (req.body.node_name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Name is required' });
+    await pool.query(
+      'UPDATE panorama_nodes SET node_name = ?, building_area = ?, is_active = ? WHERE node_id = ?',
+      [name, (req.body.building_area || '').trim() || null, req.body.is_active ? 1 : 0, req.params.id]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to update location' });
+  }
+});
+
+app.delete('/api/admin/nodes/:id', requireAdmin, async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT image_path FROM panorama_nodes WHERE node_id = ?', [req.params.id]);
+    if (!rows.length) return res.status(404).json({ error: 'Not found' });
+    await pool.query('DELETE FROM panorama_nodes WHERE node_id = ?', [req.params.id]); // arrows are removed too
+    removeUpload(rows[0].image_path);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to delete location' });
+  }
+});
+
+// ---------- Arrows (directional links) ----------
+app.get('/api/admin/links', requireAdmin, async (req, res) => {
+  try {
+    const [links] = await pool.query(
+      `SELECT l.*, s.node_name AS source_name, t.node_name AS target_name
+       FROM directional_links l
+       JOIN panorama_nodes s ON s.node_id = l.source_node_id
+       JOIN panorama_nodes t ON t.node_id = l.target_node_id
+       ORDER BY l.source_node_id, l.link_id`
+    );
+    res.json(links);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to load arrows' });
+  }
+});
+
+app.post('/api/admin/links', requireAdmin, async (req, res) => {
+  try {
+    const source = Number(req.body.source_node_id);
+    const target = Number(req.body.target_node_id);
+    const yaw = Number(req.body.yaw);
+    const pitch = Number(req.body.pitch);
+    const label = (req.body.arrow_label || '').trim();
+
+    if (!Number.isInteger(source) || !Number.isInteger(target) || source === target) {
+      return res.status(400).json({ error: 'Choose two different locations' });
+    }
+    if (!Number.isFinite(yaw) || yaw < -180 || yaw > 180) {
+      return res.status(400).json({ error: 'Yaw must be between -180 and 180' });
+    }
+    if (!Number.isFinite(pitch) || pitch < -90 || pitch > 90) {
+      return res.status(400).json({ error: 'Pitch must be between -90 and 90' });
+    }
+    await pool.query(
+      `INSERT INTO directional_links (source_node_id, target_node_id, yaw, pitch, arrow_label)
+       VALUES (?, ?, ?, ?, ?)`,
+      [source, target, yaw, pitch, label || null]
+    );
+    res.status(201).json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to add arrow' });
+  }
+});
+
+app.delete('/api/admin/links/:id', requireAdmin, async (req, res) => {
+  try {
+    await pool.query('DELETE FROM directional_links WHERE link_id = ?', [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to delete arrow' });
   }
 });
 

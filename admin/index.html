@@ -9,12 +9,27 @@
     header { background:#1f3a5f; color:#fff; padding:1rem 2rem; display:flex;
              justify-content:space-between; align-items:center; }
     header h1 { margin:0; font-size:1.5rem; }
-    header button { background:#f2b705; border:0; padding:.5rem 1rem; border-radius:6px;
-                    font-weight:bold; cursor:pointer; }
-    main { max-width:900px; margin:2rem auto; padding:0 1rem; }
-    table { width:100%; border-collapse:collapse; background:#fff; border-radius:8px; overflow:hidden; }
-    th, td { padding:.75rem 1rem; text-align:left; border-bottom:1px solid #e1e5ea; }
+    main { max-width:1000px; margin:2rem auto; padding:0 1rem; }
+    section { background:#fff; border-radius:8px; padding:1.25rem; margin-bottom:2rem;
+              box-shadow:0 2px 8px rgba(0,0,0,.08); }
+    h2 { margin-top:0; }
+    table { width:100%; border-collapse:collapse; }
+    th, td { padding:.6rem .75rem; text-align:left; border-bottom:1px solid #e1e5ea; vertical-align:middle; }
     th { background:#e8edf3; }
+    form { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:.75rem; margin-top:1rem; }
+    label { display:flex; flex-direction:column; font-weight:bold; font-size:.9rem; gap:.25rem; }
+    input, select { padding:.55rem; font-size:1rem; border:1px solid #888; border-radius:6px; }
+    button { background:#1f3a5f; color:#fff; border:0; padding:.5rem 1rem; border-radius:6px;
+             font-weight:bold; cursor:pointer; }
+    button.secondary { background:#6b7788; }
+    button.danger { background:#b00020; }
+    header button { background:#f2b705; color:#1a1a1a; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid #f2b705; outline-offset:2px; }
+    .msg { min-height:1.2rem; margin:.5rem 0 0; font-weight:bold; }
+    .msg.error { color:#b00020; }
+    .msg.ok { color:#1b7a2f; }
+    .actions { display:flex; gap:.4rem; flex-wrap:wrap; }
+    .table-wrap { overflow-x:auto; }
   </style>
 </head>
 <body>
@@ -27,43 +42,211 @@
   </header>
 
   <main>
-    <h2>Panorama Locations</h2>
-    <table>
-      <thead>
-        <tr><th>ID</th><th>Name</th><th>Image</th><th>Active</th></tr>
-      </thead>
-      <tbody id="rows"></tbody>
-    </table>
+    <section aria-labelledby="loc-title">
+      <h2 id="loc-title">Panorama Locations</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>Area</th><th>Active</th><th>Actions</th></tr></thead>
+          <tbody id="node-rows"></tbody>
+        </table>
+      </div>
+
+      <form id="node-form">
+        <label>Name
+          <input name="node_name" required maxlength="100" placeholder="e.g. Main Lobby">
+        </label>
+        <label>Building / Area
+          <input name="building_area" maxlength="100" placeholder="e.g. Main Building">
+        </label>
+        <label>360° image (2:1 JPG/PNG/WebP)
+          <input name="image" type="file" accept="image/jpeg,image/png,image/webp" required>
+        </label>
+        <div style="align-self:end"><button type="submit">Add location</button></div>
+      </form>
+      <p id="node-msg" class="msg" role="status"></p>
+    </section>
+
+    <section aria-labelledby="link-title">
+      <h2 id="link-title">Arrows (links between locations)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>From</th><th>To</th><th>Label</th><th>Yaw</th><th>Pitch</th><th></th></tr></thead>
+          <tbody id="link-rows"></tbody>
+        </table>
+      </div>
+
+      <form id="link-form">
+        <label>From
+          <select name="source_node_id" id="source-select" required></select>
+        </label>
+        <label>To
+          <select name="target_node_id" id="target-select" required></select>
+        </label>
+        <label>Label
+          <input name="arrow_label" maxlength="100" placeholder="e.g. Go to Library">
+        </label>
+        <label>Yaw (-180 to 180)
+          <input name="yaw" type="number" step="any" min="-180" max="180" required>
+        </label>
+        <label>Pitch (-90 to 90)
+          <input name="pitch" type="number" step="any" min="-90" max="90" value="-5" required>
+        </label>
+        <div style="align-self:end"><button type="submit">Add arrow</button></div>
+      </form>
+      <p id="link-msg" class="msg" role="status"></p>
+    </section>
   </main>
 
   <script>
-    async function load() {
-      const me = await fetch('/api/me');
-      if (!me.ok) { window.location.href = '/login.html'; return; }
-      const user = await me.json();
-      document.getElementById('who').textContent = 'Hello, ' + user.name + '  ';
+    async function api(url, options = {}) {
+      const res = await fetch(url, options);
+      if (res.status === 401) { window.location.href = '/login.html'; throw new Error('Not logged in'); }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
 
-      const res = await fetch('/api/admin/nodes');
-      const nodes = await res.json();
-      const tbody = document.getElementById('rows');
+    function show(id, text, ok) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = 'msg ' + (ok ? 'ok' : 'error');
+    }
+
+    function cell(text) {
+      const td = document.createElement('td');
+      td.textContent = text;
+      return td;
+    }
+
+    function button(text, cls, onClick) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      if (cls) b.className = cls;
+      b.addEventListener('click', onClick);
+      return b;
+    }
+
+    async function loadNodes() {
+      const nodes = await api('/api/admin/nodes');
+      const tbody = document.getElementById('node-rows');
       tbody.innerHTML = '';
+
       nodes.forEach(n => {
         const tr = document.createElement('tr');
-        [n.node_id, n.node_name, n.image_path, n.is_active ? 'Yes' : 'No'].forEach(v => {
-          const td = document.createElement('td');
-          td.textContent = v;
-          tr.appendChild(td);
+        tr.append(cell(n.node_id), cell(n.node_name), cell(n.building_area || ''), cell(n.is_active ? 'Yes' : 'No'));
+
+        const actions = document.createElement('td');
+        const wrap = document.createElement('div');
+        wrap.className = 'actions';
+        wrap.append(
+          button('Rename', 'secondary', async () => {
+            const name = window.prompt('New name:', n.node_name);
+            if (!name || !name.trim()) return;
+            try {
+              await api('/api/admin/nodes/' + n.node_id, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ node_name: name, building_area: n.building_area, is_active: n.is_active })
+              });
+              refresh();
+            } catch (e) { show('node-msg', e.message, false); }
+          }),
+          button(n.is_active ? 'Hide' : 'Show', 'secondary', async () => {
+            try {
+              await api('/api/admin/nodes/' + n.node_id, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ node_name: n.node_name, building_area: n.building_area, is_active: !n.is_active })
+              });
+              refresh();
+            } catch (e) { show('node-msg', e.message, false); }
+          }),
+          button('Delete', 'danger', async () => {
+            if (!window.confirm('Delete "' + n.node_name + '" and its arrows?')) return;
+            try {
+              await api('/api/admin/nodes/' + n.node_id, { method: 'DELETE' });
+              refresh();
+            } catch (e) { show('node-msg', e.message, false); }
+          })
+        );
+        actions.append(wrap);
+        tr.append(actions);
+        tbody.append(tr);
+      });
+
+      // fill the two dropdowns in the arrow form
+      ['source-select', 'target-select'].forEach(id => {
+        const sel = document.getElementById(id);
+        sel.innerHTML = '';
+        nodes.forEach(n => {
+          const opt = document.createElement('option');
+          opt.value = n.node_id;
+          opt.textContent = n.node_name;
+          sel.append(opt);
         });
-        tbody.appendChild(tr);
       });
     }
+
+    async function loadLinks() {
+      const links = await api('/api/admin/links');
+      const tbody = document.getElementById('link-rows');
+      tbody.innerHTML = '';
+      links.forEach(l => {
+        const tr = document.createElement('tr');
+        tr.append(cell(l.source_name), cell(l.target_name), cell(l.arrow_label || ''), cell(l.yaw), cell(l.pitch));
+        const td = document.createElement('td');
+        td.append(button('Delete', 'danger', async () => {
+          try {
+            await api('/api/admin/links/' + l.link_id, { method: 'DELETE' });
+            refresh();
+          } catch (e) { show('link-msg', e.message, false); }
+        }));
+        tr.append(td);
+        tbody.append(tr);
+      });
+    }
+
+    async function refresh() {
+      await loadNodes();
+      await loadLinks();
+    }
+
+    document.getElementById('node-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      try {
+        await api('/api/admin/nodes', { method: 'POST', body: new FormData(form) });
+        form.reset();
+        show('node-msg', 'Location added.', true);
+        refresh();
+      } catch (err) { show('node-msg', err.message, false); }
+    });
+
+    document.getElementById('link-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target));
+      try {
+        await api('/api/admin/links', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        show('link-msg', 'Arrow added.', true);
+        refresh();
+      } catch (err) { show('link-msg', err.message, false); }
+    });
 
     document.getElementById('logout').addEventListener('click', async () => {
       await fetch('/api/logout', { method: 'POST' });
       window.location.href = '/login.html';
     });
 
-    load();
+    (async () => {
+      const user = await api('/api/me');
+      document.getElementById('who').textContent = 'Hello, ' + user.name + '  ';
+      refresh();
+    })();
   </script>
 </body>
 </html>

@@ -65,6 +65,25 @@ app.get('/api/scenes', async (req, res) => {
       }
     });
 
+    const [infos] = await pool.query(
+      `SELECT h.facility_id, h.node_id, h.yaw, h.pitch, f.facility_name
+       FROM info_hotspots h
+       JOIN facilities f ON f.facility_id = h.facility_id`
+    );
+    infos.forEach(i => {
+      const scene = scenes[`node_${i.node_id}`];
+      if (scene) {
+        scene.hotSpots.push({
+          pitch: i.pitch,
+          yaw: i.yaw,
+          type: 'custom',
+          cssClass: 'info-marker',
+          text: i.facility_name,
+          facilityId: i.facility_id
+        });
+      }
+    });
+
     res.json({
       firstScene: nodes.length ? `node_${nodes[0].node_id}` : null,
       scenes
@@ -243,6 +262,24 @@ app.delete('/api/admin/links/:id', requireAdmin, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to delete arrow' });
+  }
+});
+
+// ---------- Public facility directory ----------
+app.get('/api/facilities', async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT f.facility_id, f.node_id, f.facility_name, f.category,
+              f.description, f.operating_hours, f.contact_details
+       FROM facilities f
+       JOIN panorama_nodes n ON n.node_id = f.node_id
+       WHERE n.is_active = TRUE
+       ORDER BY f.facility_name`
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to load facilities' });
   }
 });
 

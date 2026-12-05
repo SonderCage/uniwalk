@@ -3,38 +3,240 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>UniWalk</title>
+  <title>UniWalk | Virtual Tour</title>
   <link rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
   <style>
-    html, body { margin: 0; height: 100%; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; height: 100%; font-family: Arial, Helvetica, sans-serif; }
     #panorama { width: 100%; height: 100vh; }
+
+    .toolbar { position: fixed; top: 12px; left: 12px; z-index: 20; display: flex; gap: 8px; }
+    .tb-btn { background: #1f3a5f; color: #fff; border: 2px solid #fff; padding: .6rem 1rem;
+              border-radius: 6px; font-size: 1rem; font-weight: bold; text-decoration: none; cursor: pointer; }
+    .tb-btn:hover { background: #16294a; }
+    :is(.tb-btn, .drawer button, .drawer input, .drawer select, .card-close, .result-btn):focus-visible {
+      outline: 3px solid #f2b705; outline-offset: 2px; }
+
+    /* Info markers inside the panorama */
+    .info-marker { width: 34px; height: 34px; border-radius: 50%; background: #f2b705;
+                   border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); cursor: pointer;
+                   display: block; text-align: center; line-height: 28px;
+                   font: bold 18px Arial, sans-serif; color: #1a1a1a; }
+    .info-marker::before { content: "i"; }
+    .info-marker:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+    /* Directory drawer */
+    .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 100%); z-index: 30;
+              background: #fff; box-shadow: -4px 0 16px rgba(0,0,0,.4); padding: 1rem;
+              display: flex; flex-direction: column; gap: .5rem; overflow: hidden; }
+    .drawer-head { display: flex; justify-content: space-between; align-items: center; }
+    .drawer-head h2 { margin: 0; }
+    .drawer label { font-weight: bold; font-size: .9rem; }
+    .drawer input, .drawer select { padding: .6rem; font-size: 1rem; border: 1px solid #888; border-radius: 6px; }
+    .drawer-head button { background: none; border: 0; font-size: 1.4rem; cursor: pointer; }
+    #results { list-style: none; margin: .5rem 0 0; padding: 0; overflow-y: auto; flex: 1; }
+    .result-btn { width: 100%; text-align: left; background: #f3f5f8; border: 1px solid #d5dbe3;
+                  border-radius: 8px; padding: .75rem; margin-bottom: .5rem; font-size: 1rem; cursor: pointer; }
+    .result-btn:hover { background: #e4eaf2; }
+    .result-btn small { display: block; color: #4a5565; margin-top: .2rem; }
+
+    /* Facility card */
+    .backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55);
+                display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    .card { position: relative; background: #fff; border-radius: 12px; max-width: 460px; width: 100%;
+            padding: 1.5rem; max-height: 90vh; overflow-y: auto; }
+    .card h2 { margin: 0 2rem .25rem 0; }
+    .card .cat { margin: 0 0 1rem; color: #4a5565; font-weight: bold; }
+    .card dt { font-weight: bold; margin-top: .75rem; }
+    .card dd { margin: .2rem 0 0; }
+    .card-close { position: absolute; top: .6rem; right: .6rem; background: none; border: 0;
+                  font-size: 1.5rem; cursor: pointer; }
   </style>
 </head>
 <body>
   <div id="panorama"></div>
 
+  <div class="toolbar">
+    <a class="tb-btn" href="index.html">&larr; Home</a>
+    <button id="open-dir" class="tb-btn" type="button"
+            aria-expanded="false" aria-controls="drawer">Directory</button>
+  </div>
+
+  <aside id="drawer" class="drawer" hidden aria-label="Facility directory">
+    <div class="drawer-head">
+      <h2>Directory</h2>
+      <button id="close-dir" type="button" aria-label="Close directory">&times;</button>
+    </div>
+    <label for="search">Search</label>
+    <input id="search" type="search" placeholder="e.g. Admissions" autocomplete="off">
+    <label for="category">Category</label>
+    <select id="category"><option value="">All categories</option></select>
+    <ul id="results"></ul>
+    <p id="empty" hidden>No matching facilities.</p>
+  </aside>
+
+  <div id="backdrop" class="backdrop" hidden>
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="card-title">
+      <button id="card-close" class="card-close" type="button" aria-label="Close">&times;</button>
+      <h2 id="card-title"></h2>
+      <p id="card-cat" class="cat"></p>
+      <p id="card-desc"></p>
+      <dl>
+        <dt>Operating hours</dt><dd id="card-hours"></dd>
+        <dt>Contact</dt><dd id="card-contact"></dd>
+      </dl>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
-<script>
-  fetch('/api/scenes')
-    .then(res => res.json())
-    .then(data => {
+  <script>
+    const $ = id => document.getElementById(id);
+    let viewer = null;
+    let facilities = [];
+    let lastFocus = null;
+
+    // ---------- Facility card ----------
+    function openCard(facilityId) {
+      const f = facilities.find(x => x.facility_id === facilityId);
+      if (!f) return;
+      $('card-title').textContent = f.facility_name;
+      $('card-cat').textContent = f.category;
+      $('card-desc').textContent = f.description || 'No description available.';
+      $('card-hours').textContent = f.operating_hours || 'Not listed';
+      $('card-contact').textContent = f.contact_details || 'Not listed';
+      lastFocus = document.activeElement;
+      $('backdrop').hidden = false;
+      $('card-close').focus();
+    }
+
+    function closeCard() {
+      $('backdrop').hidden = true;
+      if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+    }
+
+    // ---------- Directory ----------
+    function openDrawer() {
+      $('drawer').hidden = false;
+      $('open-dir').setAttribute('aria-expanded', 'true');
+      $('search').focus();
+    }
+
+    function closeDrawer() {
+      $('drawer').hidden = true;
+      $('open-dir').setAttribute('aria-expanded', 'false');
+      $('open-dir').focus();
+    }
+
+    function renderResults() {
+      const q = $('search').value.trim().toLowerCase();
+      const cat = $('category').value;
+      const list = $('results');
+      list.innerHTML = '';
+
+      const matches = facilities.filter(f =>
+        (!cat || f.category === cat) &&
+        (!q || f.facility_name.toLowerCase().includes(q) ||
+               (f.description || '').toLowerCase().includes(q))
+      );
+
+      $('empty').hidden = matches.length > 0;
+
+      matches.forEach(f => {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'result-btn';
+        btn.textContent = f.facility_name;
+        const small = document.createElement('small');
+        small.textContent = f.category;
+        btn.append(small);
+
+        btn.addEventListener('click', () => {
+          viewer.loadScene('node_' + f.node_id);   // jump to the linked location
+          $('drawer').hidden = true;
+          $('open-dir').setAttribute('aria-expanded', 'false');
+          openCard(f.facility_id);
+        });
+
+        li.append(btn);
+        list.append(li);
+      });
+    }
+
+    function setupDirectory() {
+      const cats = [...new Set(facilities.map(f => f.category))].sort();
+      cats.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        $('category').append(opt);
+      });
+      $('search').addEventListener('input', renderResults);
+      $('category').addEventListener('change', renderResults);
+      renderResults();
+    }
+
+    // ---------- Info markers inside the panorama ----------
+    function markerSetup(div, args) {
+      div.setAttribute('role', 'button');
+      div.setAttribute('tabindex', '0');
+      div.setAttribute('aria-label', 'Information: ' + args.name);
+      div.title = args.name;
+      div.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openCard(args.id);
+        }
+      });
+    }
+
+    function prepareScenes(scenes) {
+      Object.values(scenes).forEach(scene => {
+        scene.hotSpots.forEach(hs => {
+          if (hs.type === 'custom') {
+            hs.clickHandlerFunc = (evt, id) => openCard(id);
+            hs.clickHandlerArgs = hs.facilityId;
+            hs.createTooltipFunc = markerSetup;
+            hs.createTooltipArgs = { id: hs.facilityId, name: hs.text };
+          }
+        });
+      });
+      return scenes;
+    }
+
+    // ---------- Start ----------
+    Promise.all([
+      fetch('/api/scenes').then(r => r.json()),
+      fetch('/api/facilities').then(r => r.json())
+    ]).then(([data, facs]) => {
+      facilities = Array.isArray(facs) ? facs : [];
+
       if (!data.firstScene) {
-        document.getElementById('panorama').textContent = 'No locations available yet.';
+        $('panorama').textContent = 'No locations available yet.';
         return;
       }
-      pannellum.viewer('panorama', {
-        default: {
-          firstScene: data.firstScene,
-          sceneFadeDuration: 1000,
-          autoLoad: true
-        },
-        scenes: data.scenes
+
+      viewer = pannellum.viewer('panorama', {
+        default: { firstScene: data.firstScene, sceneFadeDuration: 1000, autoLoad: true },
+        scenes: prepareScenes(data.scenes)
       });
-    })
-    .catch(() => {
-      document.getElementById('panorama').textContent = 'Could not load the tour.';
+
+      setupDirectory();
+    }).catch(() => {
+      $('panorama').textContent = 'Could not load the tour.';
     });
-</script>
+
+    // ---------- Buttons and keyboard ----------
+    $('open-dir').addEventListener('click', openDrawer);
+    $('close-dir').addEventListener('click', closeDrawer);
+    $('card-close').addEventListener('click', closeCard);
+    $('backdrop').addEventListener('click', e => { if (e.target === $('backdrop')) closeCard(); });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (!$('backdrop').hidden) closeCard();
+      else if (!$('drawer').hidden) closeDrawer();
+    });
+  </script>
 </body>
 </html>

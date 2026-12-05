@@ -52,6 +52,7 @@ function optimizeImage(url, width) {
 }
 
 // Returns all nodes and arrows in the format Pannellum expects
+const DIRECTIONS = ['forward', 'up', 'down'];
 app.get('/api/scenes', async (req, res) => {
   try {
     const width = req.query.size === 'small' ? 3072 : 4096;
@@ -70,16 +71,19 @@ app.get('/api/scenes', async (req, res) => {
       };
     });
 
-    links.forEach(l => {
+        links.forEach(l => {
       const source = scenes[`node_${l.source_node_id}`];
-      const targetExists = scenes[`node_${l.target_node_id}`];
-      if (source && targetExists) {
+      const target = scenes[`node_${l.target_node_id}`];
+      if (source && target) {
+        const dir = DIRECTIONS.includes(l.direction) ? l.direction : 'forward';
         source.hotSpots.push({
           pitch: l.pitch,
           yaw: l.yaw,
-          type: 'scene',
-          text: l.arrow_label,
-          sceneId: `node_${l.target_node_id}`
+          type: 'custom',
+          cssClass: 'nav-arrow nav-' + dir,
+          text: l.arrow_label || ('Go to ' + target.title),
+          targetScene: `node_${l.target_node_id}`,
+          direction: dir
         });
       }
     });
@@ -280,6 +284,7 @@ app.post('/api/admin/links', requireAdmin, async (req, res) => {
     const yaw = Number(req.body.yaw);
     const pitch = Number(req.body.pitch);
     const label = (req.body.arrow_label || '').trim();
+    const direction = req.body.direction === undefined ? 'forward' : req.body.direction;
 
     if (!Number.isInteger(source) || !Number.isInteger(target) || source === target) {
       return res.status(400).json({ error: 'Choose two different locations' });
@@ -290,15 +295,36 @@ app.post('/api/admin/links', requireAdmin, async (req, res) => {
     if (!Number.isFinite(pitch) || pitch < -90 || pitch > 90) {
       return res.status(400).json({ error: 'Pitch must be between -90 and 90' });
     }
+    if (!DIRECTIONS.includes(direction)) {
+      return res.status(400).json({ error: 'Direction must be forward, up or down' });
+    }
     await pool.query(
-      `INSERT INTO directional_links (source_node_id, target_node_id, yaw, pitch, arrow_label)
-       VALUES (?, ?, ?, ?, ?)`,
-      [source, target, yaw, pitch, label || null]
+      `INSERT INTO directional_links (source_node_id, target_node_id, yaw, pitch, arrow_label, direction)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [source, target, yaw, pitch, label || null, direction]
     );
     res.status(201).json({ ok: true });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to add arrow' });
+  }
+});
+
+app.put('/api/admin/links/:id', requireAdmin, async (req, res) => {
+  try {
+    const direction = req.body.direction;
+    if (!DIRECTIONS.includes(direction)) {
+      return res.status(400).json({ error: 'Direction must be forward, up or down' });
+    }
+    const [result] = await pool.query(
+      'UPDATE directional_links SET direction = ? WHERE link_id = ?',
+      [direction, req.params.id]
+    );
+    if (!result.affectedRows) return res.status(404).json({ error: 'Arrow not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to update arrow' });
   }
 });
 

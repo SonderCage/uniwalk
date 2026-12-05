@@ -84,6 +84,24 @@
       .toolbar { gap: 6px; }
       .tb-btn { padding: 0 .75rem; font-size: .95rem; }
     }
+        /* Direction arrows: blue = straight ahead, green = up, orange = down */
+    .nav-arrow { position: absolute; width: 52px; height: 52px; border-radius: 50%;
+                 border: 3px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,.55); cursor: pointer;
+                 background-repeat: no-repeat; background-position: center; background-size: 72%; }
+    .nav-arrow:hover, .nav-arrow:focus-visible { filter: brightness(1.2); }
+    .nav-arrow:focus-visible { outline: 3px solid #f2b705; outline-offset: 3px; }
+    .nav-forward { background-color: #1f6feb;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 27 24 16 35 27'/%3E%3Cpath d='M13 38 24 27 35 38'/%3E%3C/svg%3E"); }
+    .nav-up { background-color: #1b9e4b;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 37V12'/%3E%3Cpath d='M13 23 24 12 35 23'/%3E%3C/svg%3E"); }
+    .nav-down { background-color: #d9730d;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 11v25'/%3E%3Cpath d='M13 25 24 36 35 25'/%3E%3C/svg%3E"); }
+    .nav-up::after, .nav-down::after { position: absolute; left: 50%; top: 100%; margin-top: 4px;
+      transform: translateX(-50%); padding: 1px 7px; border-radius: 9px; background: rgba(0,0,0,.8);
+      color: #fff; font: bold 11px Arial, sans-serif; white-space: nowrap; }
+    .nav-up::after { content: "UP"; }
+    .nav-down::after { content: "DOWN"; }
+    @media (pointer: coarse) { .nav-arrow { width: 58px; height: 58px; } }
   </style>
 </head>
 <body>
@@ -233,14 +251,32 @@
       });
     }
 
+    function arrowSetup(div, args) {
+      const prefix = args.direction === 'up' ? 'Up. ' : args.direction === 'down' ? 'Down. ' : '';
+      div.setAttribute('role', 'button');
+      div.setAttribute('tabindex', '0');
+      div.setAttribute('aria-label', prefix + args.name);
+      div.title = prefix + args.name;
+      div.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          viewer.loadScene(args.target);
+        }
+      });
+    }
+
     function prepareScenes(scenes) {
       Object.values(scenes).forEach(scene => {
         scene.hotSpots.forEach(hs => {
-          if (hs.type === 'custom') {
+          if (hs.facilityId !== undefined) {            // info marker
             hs.clickHandlerFunc = (evt, id) => openCard(id);
             hs.clickHandlerArgs = hs.facilityId;
             hs.createTooltipFunc = markerSetup;
             hs.createTooltipArgs = { id: hs.facilityId, name: hs.text };
+          } else if (hs.targetScene) {                  // direction arrow
+            hs.clickHandlerFunc = () => viewer.loadScene(hs.targetScene);
+            hs.createTooltipFunc = arrowSetup;
+            hs.createTooltipArgs = { target: hs.targetScene, name: hs.text, direction: hs.direction };
           }
         });
       });
@@ -251,9 +287,9 @@
     function preloadNeighbours(id) {
       if (navigator.connection && navigator.connection.saveData) return;  // respect Data Saver
       ((sceneData[id] && sceneData[id].hotSpots) || [])
-        .filter(h => h.type === 'scene')
+        .filter(h => h.targetScene)
         .forEach(h => {
-          const target = sceneData[h.sceneId];
+          const target = sceneData[h.targetScene];
           if (!target || preloaded.has(target.panorama)) return;
           preloaded.add(target.panorama);
           const img = new Image();

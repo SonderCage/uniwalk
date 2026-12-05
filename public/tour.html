@@ -2,176 +2,99 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f3a5f">
   <title>UniWalk | Virtual Tour</title>
   <link rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
   <style>
     [hidden] { display: none !important; }
-    html, body { 
-      margin: 0; 
-      height: 100%; 
-      font-family: Arial, Helvetica, sans-serif; 
-    }
-    #panorama { 
-      width: 100%; 
-      height: 100vh; 
-    }
-    .toolbar { 
-      position: fixed; 
-      top: 12px; 
-      left: 12px; 
-      z-index: 20; 
-      display: flex; 
-      gap: 8px; 
-    }
-    .tb-btn { 
-      background: #1f3a5f; 
-      color: #fff; 
-      border: 2px solid #fff; 
-      padding: .6rem 1rem;
-      border-radius: 6px; 
-      font-size: 1rem; 
-      font-weight: bold; 
-      text-decoration: none; 
-      cursor: pointer; 
-    }
-    .tb-btn:hover { 
-      background: #16294a; 
-    }
-    :is(.tb-btn, .drawer button, .drawer input, .drawer select, .card-close, .result-btn):focus-visible {
-      outline: 3px solid #f2b705; 
-      outline-offset: 2px; 
-    }
+    html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+                 -webkit-text-size-adjust: 100%; font-family: Arial, Helvetica, sans-serif; }
+    /* fixed + inset avoids the phone address-bar height jumping that 100vh causes */
+    #panorama { position: fixed; inset: 0; background: #101820; touch-action: none; }
+
+    #boot { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 1rem; padding: 2rem; text-align: center;
+            background: #1f3a5f; color: #fff; font-size: 1.1rem; }
+    #boot button { padding: .75rem 1.5rem; font-size: 1rem; font-weight: bold; border: 0;
+                   border-radius: 8px; background: #f2b705; color: #1a1a1a; min-height: 44px; }
+    .spinner { width: 42px; height: 42px; border: 5px solid rgba(255,255,255,.3);
+               border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toolbar { position: fixed; z-index: 20; display: flex; gap: 8px;
+               top: calc(12px + env(safe-area-inset-top));
+               left: calc(52px + env(safe-area-inset-left)); }
+    .tb-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+              background: #1f3a5f; color: #fff; border: 2px solid #fff; padding: 0 1rem;
+              border-radius: 8px; font-size: 1rem; font-weight: bold; text-decoration: none; cursor: pointer; }
+    .tb-btn:hover { background: #16294a; }
+    :is(.tb-btn, .drawer button, .drawer input, .drawer select, .card-close, .result-btn, #boot button):focus-visible {
+      outline: 3px solid #f2b705; outline-offset: 2px; }
 
     /* Info markers inside the panorama */
-    .info-marker { width: 34px; height: 34px; border-radius: 50%; background: hsl(12, 91%, 45%);
+    .info-marker { width: 34px; height: 34px; border-radius: 50%; background: #f2b705;
                    border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); cursor: pointer;
                    display: block; text-align: center; line-height: 28px;
                    font: bold 18px Arial, sans-serif; color: #1a1a1a; }
-    .info-marker::before { 
-      content: "i"; 
-    }
-    .info-marker:focus-visible { 
-      outline: 3px solid #fff; 
-      outline-offset: 3px; 
+    .info-marker::before { content: "i"; }
+    .info-marker:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    @media (pointer: coarse) {
+      .info-marker { width: 44px; height: 44px; line-height: 38px; font-size: 22px; }
     }
 
-    /* Directory drawer */
-    .drawer { 
-      position: fixed; 
-      top: 0; 
-      right: 0; 
-      bottom: 0; 
-      width: min(360px, 100%); 
-      z-index: 30;
-      background: #fff; 
-      box-shadow: -4px 0 16px rgba(0,0,0,.4); 
-      padding: 1rem;
-      display: flex; 
-      flex-direction: column; 
-      gap: .5rem; 
-      overflow: hidden; 
+    /* Directory drawer: side panel on desktop, bottom sheet on phones */
+    .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 100%); z-index: 30;
+              background: #fff; box-shadow: -4px 0 16px rgba(0,0,0,.4);
+              padding: calc(1rem + env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom));
+              display: flex; flex-direction: column; gap: .5rem; overflow: hidden; }
+    .drawer-head { display: flex; justify-content: space-between; align-items: center; }
+    .drawer-head h2 { margin: 0; }
+    .drawer label { font-weight: bold; font-size: .9rem; }
+    .drawer input, .drawer select { padding: .7rem; font-size: 1rem; border: 1px solid #888;
+                                    border-radius: 8px; min-height: 44px; }
+    .drawer-head button { background: none; border: 0; font-size: 1.8rem; cursor: pointer;
+                          min-width: 44px; min-height: 44px; }
+    #results { list-style: none; margin: .5rem 0 0; padding: 0; overflow-y: auto; flex: 1;
+               overscroll-behavior: contain; }
+    .result-btn { width: 100%; text-align: left; background: #f3f5f8; border: 1px solid #d5dbe3;
+                  border-radius: 10px; padding: .85rem; margin-bottom: .5rem; font-size: 1rem;
+                  cursor: pointer; min-height: 48px; }
+    .result-btn:hover { background: #e4eaf2; }
+    .result-btn small { display: block; color: #4a5565; margin-top: .2rem; }
+    @media (max-width: 700px) {
+      .drawer { top: auto; left: 0; right: 0; width: 100%; height: 70vh; height: 70dvh;
+                border-radius: 16px 16px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.4); }
     }
-    .drawer-head { 
-      display: flex; 
-      justify-content: space-between; 
-      align-items: center; 
-    }
-    .drawer-head h2 { 
-      margin: 0; 
-    }
-    .drawer label { 
-      font-weight: bold; 
-      font-size: .9rem; 
-    }
-    .drawer input, .drawer select { 
-      padding: .6rem; 
-      font-size: 1rem; 
-      border: 1px solid #888; 
-      border-radius: 6px; 
-    }
-    .drawer-head button { 
-      background: none; 
-      border: 0; 
-      font-size: 1.4rem; 
-      cursor: pointer; 
-    }
-    #results { 
-      list-style: none; 
-      margin: .5rem 0 0; 
-      padding: 0; 
-      overflow-y: auto; 
-      flex: 1; 
-    }
-    .result-btn { 
-      width: 100%; 
-      text-align: left; 
-      background: #f3f5f8; 
-      border: 1px solid #d5dbe3;
-      border-radius: 8px; 
-      padding: .75rem; 
-      margin-bottom: .5rem; 
-      font-size: 1rem; 
-      cursor: pointer; 
-    }
-    .result-btn:hover { 
-      background: #e4eaf2; 
-    }
-    .result-btn small { 
-      display: block; 
-      color: #4a5565; 
-      margin-top: .2rem; 
-    }
+
     /* Facility card */
-    .backdrop { 
-      position: fixed; 
-      inset: 0; 
-      z-index: 40; 
-      background: rgba(0,0,0,.55);
-      display: flex; 
-      align-items: center; 
-      justify-content: center;
-      padding: 1rem; 
-    }
-    .card { 
-      position: relative; 
-      background: #fff; 
-      border-radius: 12px; 
-      max-width: 460px; 
-      width: 100%;
-      padding: 1.5rem; 
-      max-height: 90vh; 
-      overflow-y: auto; 
-    }
-    .card h2 { 
-      margin: 0 2rem .25rem 0; 
-    }
-    .card .cat { 
-      margin: 0 0 1rem; 
-      color: #4a5565; 
-      font-weight: bold;
-    }
-    .card dt { 
-    font-weight: bold; 
-    margin-top: .75rem; 
-    }
-    .card dd { 
-      margin: .2rem 0 0; 
-    }
-    .card-close { 
-      position: absolute; 
-      top: .6rem; 
-      right: .6rem; 
-      background: none; 
-      border: 0;
-      font-size: 1.5rem; 
-      cursor: pointer; 
+    .backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55);
+                display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    .card { position: relative; background: #fff; border-radius: 14px; max-width: 460px; width: 100%;
+            padding: 1.5rem; max-height: 85vh; max-height: 85dvh; overflow-y: auto;
+            overscroll-behavior: contain; }
+    .card h2 { margin: 0 2.5rem .25rem 0; }
+    .card .cat { margin: 0 0 1rem; color: #4a5565; font-weight: bold; }
+    .card dt { font-weight: bold; margin-top: .75rem; }
+    .card dd { margin: .2rem 0 0; overflow-wrap: anywhere; }
+    .card-close { position: absolute; top: .4rem; right: .4rem; background: none; border: 0;
+                  font-size: 1.8rem; cursor: pointer; min-width: 44px; min-height: 44px; }
+    @media (max-width: 480px) {
+      .toolbar { gap: 6px; }
+      .tb-btn { padding: 0 .75rem; font-size: .95rem; }
     }
   </style>
 </head>
 <body>
   <div id="panorama"></div>
+
+  <div id="boot" role="status">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="boot-text">Loading the tour&hellip;<br>
+      <small>The first visit can take up to a minute while the server wakes up.</small></p>
+    <button id="retry" type="button" hidden>Try again</button>
+  </div>
 
   <div class="toolbar">
     <a class="tb-btn" href="index.html">&larr; Home</a>
@@ -208,9 +131,12 @@
   <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
   <script>
     const $ = id => document.getElementById(id);
+    const isSmall = window.matchMedia('(max-width: 800px)').matches;
     let viewer = null;
+    let sceneData = {};
     let facilities = [];
     let lastFocus = null;
+    const preloaded = new Set();
 
     // ---------- Facility card ----------
     function openCard(facilityId) {
@@ -235,7 +161,7 @@
     function openDrawer() {
       $('drawer').hidden = false;
       $('open-dir').setAttribute('aria-expanded', 'true');
-      $('search').focus();
+      if (!isSmall) $('search').focus();   // on phones, don't pop the keyboard open automatically
     }
 
     function closeDrawer() {
@@ -269,7 +195,7 @@
         btn.append(small);
 
         btn.addEventListener('click', () => {
-          viewer.loadScene('node_' + f.node_id);   // jump to the linked location
+          viewer.loadScene('node_' + f.node_id);
           $('drawer').hidden = true;
           $('open-dir').setAttribute('aria-expanded', 'false');
           openCard(f.facility_id);
@@ -321,29 +247,70 @@
       return scenes;
     }
 
+    // ---------- Preload neighbouring locations so arrow clicks feel instant ----------
+    function preloadNeighbours(id) {
+      if (navigator.connection && navigator.connection.saveData) return;  // respect Data Saver
+      ((sceneData[id] && sceneData[id].hotSpots) || [])
+        .filter(h => h.type === 'scene')
+        .forEach(h => {
+          const target = sceneData[h.sceneId];
+          if (!target || preloaded.has(target.panorama)) return;
+          preloaded.add(target.panorama);
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.src = target.panorama;
+        });
+    }
+
     // ---------- Start ----------
-    Promise.all([
-      fetch('/api/scenes').then(r => r.json()),
-      fetch('/api/facilities').then(r => r.json())
-    ]).then(([data, facs]) => {
-      facilities = Array.isArray(facs) ? facs : [];
+    function showBootError() {
+      document.querySelector('#boot .spinner').hidden = true;
+      $('boot-text').textContent = 'Could not load the tour. Check your connection and try again.';
+      $('retry').hidden = false;
+    }
 
-      if (!data.firstScene) {
-        $('panorama').textContent = 'No locations available yet.';
-        return;
-      }
+    function start() {
+      $('retry').hidden = true;
+      document.querySelector('#boot .spinner').hidden = false;
+      $('boot-text').innerHTML = 'Loading the tour&hellip;<br><small>The first visit can take up to a minute while the server wakes up.</small>';
+      $('boot').hidden = false;
 
-      viewer = pannellum.viewer('panorama', {
-        default: { firstScene: data.firstScene, sceneFadeDuration: 1000, autoLoad: true },
-        scenes: prepareScenes(data.scenes)
-      });
+      Promise.all([
+        fetch('/api/scenes' + (isSmall ? '?size=small' : '')).then(r => { if (!r.ok) throw new Error(); return r.json(); }),
+        fetch('/api/facilities').then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      ]).then(([data, facs]) => {
+        facilities = Array.isArray(facs) ? facs : [];
 
-      setupDirectory();
-    }).catch(() => {
-      $('panorama').textContent = 'Could not load the tour.';
-    });
+        if (!data.firstScene) {
+          $('boot-text').textContent = 'No locations available yet.';
+          document.querySelector('#boot .spinner').hidden = true;
+          return;
+        }
+
+        sceneData = prepareScenes(data.scenes);
+
+        viewer = pannellum.viewer('panorama', {
+          default: {
+            firstScene: data.firstScene,
+            sceneFadeDuration: 800,
+            autoLoad: true,
+            hfov: 100,
+            minHfov: 50,
+            maxHfov: 120
+          },
+          scenes: sceneData
+        });
+
+        viewer.on('load', () => { $('boot').hidden = true; });
+        viewer.on('scenechange', id => preloadNeighbours(id));
+
+        setupDirectory();
+        preloadNeighbours(data.firstScene);
+      }).catch(showBootError);
+    }
 
     // ---------- Buttons and keyboard ----------
+    $('retry').addEventListener('click', start);
     $('open-dir').addEventListener('click', openDrawer);
     $('close-dir').addEventListener('click', closeDrawer);
     $('card-close').addEventListener('click', closeCard);
@@ -353,6 +320,8 @@
       if (!$('backdrop').hidden) closeCard();
       else if (!$('drawer').hidden) closeDrawer();
     });
+
+    start();
   </script>
 </body>
 </html>

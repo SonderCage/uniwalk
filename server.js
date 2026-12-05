@@ -5,24 +5,32 @@ const path = require('path');
 const bcrypt = require('bcryptjs');
 const session = require('express-session');
 const multer = require('multer');
-const crypto = require('crypto');
-const fs = require('fs');
+const { v2: cloudinary } = require('cloudinary');
+const rateLimit = require('express-rate-limit');
 
 const app = express();
+const isProd = process.env.NODE_ENV === 'production';
+if (isProd) app.set('trust proxy', 1); // Render sits behind a proxy
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(session({
   secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
-  cookie: { httpOnly: true, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 4 } // 4 hours
+  cookie: { httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: 1000 * 60 * 60 * 4 }
 }));
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT) || 3306,
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME
+  database: process.env.DB_NAME,
+  ssl: process.env.DB_SSL === 'true'
+    ? { minVersion: 'TLSv1.2', rejectUnauthorized: true }
+    : undefined,
+  waitForConnections: true,
+  connectionLimit: 5
 });
 
 function requireAdmin(req, res, next) {
@@ -95,7 +103,13 @@ app.get('/api/scenes', async (req, res) => {
 });
 
 // ---------- Authentication ----------
-app.post('/api/login', async (req, res) => {
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: { error: 'Too many login attempts. Try again in 15 minutes.' }
+});
+
+app.post('/api/login', loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -138,43 +152,65 @@ app.get('/api/admin/nodes', requireAdmin, async (req, res) => {
   }
 });
 
-// ---------- Image upload settings ----------
-const uploadDir = path.join(__dirname, 'public', 'images', 'uploads');
-fs.mkdirSync(uploadDir, { recursive: true });
-
-const ALLOWED = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+// ---------- Image upload settings (stored on Cloudinary) ----------
+const ALLOWED = ['image/jpeg', 'image/png', 'image/webp'];
 
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: uploadDir,
-    // random file names, so nobody can overwrite files or guess paths
-    filename: (req, file, cb) =>
-      cb(null, crypto.randomBytes(12).toString('hex') + ALLOWED[file.mimetype])
-  }),
-  limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB
-  fileFilter: (req, file, cb) => cb(null, Boolean(ALLOWED[file.mimetype]))
+  storage: multer.memoryStorage(),            // keep the file in memory, then send it to the cloud
+  limits: { fileSize: 10 * 1024 * 1024 },     // 10 MB
+  fileFilter: (req, file, cb) => cb(null, ALLOWED.includes(file.mimetype))
 });
 
+function handleUpload(req, res, next) {
+  upload.single('image')(req, res, err => {
+    if (err) {
+      return res.status(400).json({
+        error: err.code === 'LIMIT_FILE_SIZE' ? 'Image is too large (max 10 MB)' : 'Upload failed'
+      });
+    }
+    next();
+  });
+}
+
+function uploadToCloud(buffer) {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder: 'uniwalk', resource_type: 'image' },
+      (err, result) => (err ? reject(err) : resolve(result))
+    );
+    stream.end(buffer);
+  });
+}
+
+// Deletes an image from Cloudinary when its location is deleted
 function removeUpload(imagePath) {
-  if (imagePath && imagePath.startsWith('images/uploads/')) {
-    fs.unlink(path.join(__dirname, 'public', imagePath), () => {});
+  if (!imagePath) return;
+  const m = imagePath.match(/res\.cloudinary\.com\/.+?\/upload\/(?:v\d+\/)?(.+)\.[a-z0-9]+$/i);
+  if (m) {
+    cloudinary.uploader.destroy(m[1])
+      .catch(err => console.error('Cloudinary delete failed:', err.message));
   }
 }
 
 // ---------- Locations (nodes) ----------
-app.post('/api/admin/nodes', requireAdmin, upload.single('image'), async (req, res) => {
+app.post('/api/admin/nodes', requireAdmin, handleUpload, async (req, res) => {
   try {
     const name = (req.body.node_name || '').trim();
     const area = (req.body.building_area || '').trim();
     if (!name || !req.file) {
-      if (req.file) removeUpload('images/uploads/' + req.file.filename);
       return res.status(400).json({ error: 'A name and a JPG, PNG or WebP image are required' });
     }
-    const [result] = await pool.query(
-      'INSERT INTO panorama_nodes (node_name, building_area, image_path) VALUES (?, ?, ?)',
-      [name, area || null, 'images/uploads/' + req.file.filename]
-    );
-    res.status(201).json({ node_id: result.insertId });
+    const uploaded = await uploadToCloud(req.file.buffer);
+    try {
+      const [result] = await pool.query(
+        'INSERT INTO panorama_nodes (node_name, building_area, image_path) VALUES (?, ?, ?)',
+        [name, area || null, uploaded.secure_url]
+      );
+      res.status(201).json({ node_id: result.insertId });
+    } catch (dbErr) {
+      await cloudinary.uploader.destroy(uploaded.public_id); // don't leave an orphan image
+      throw dbErr;
+    }
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to add location' });

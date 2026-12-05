@@ -61,7 +61,7 @@
         <label>360° image (2:1 JPG/PNG/WebP)
           <input name="image" type="file" accept="image/jpeg,image/png,image/webp" required>
         </label>
-        <div style="align-self:end"><button type="submit">Add location</button></div>
+        <div class="form-end"><button type="submit">Add location</button></div>
       </form>
       <p id="node-msg" class="msg" role="status"></p>
     </section>
@@ -91,7 +91,7 @@
         <label>Pitch (-90 to 90)
           <input name="pitch" type="number" step="any" min="-90" max="90" value="-5" required>
         </label>
-        <div style="align-self:end"><button type="submit">Add arrow</button></div>
+        <div class="form-end"><button type="submit">Add arrow</button></div>
       </form>
       <p id="link-msg" class="msg" role="status"></p>
     </section>
@@ -131,10 +131,10 @@
         <label>Marker pitch (-90 to 90)
           <input name="pitch" type="number" step="any" min="-90" max="90" value="0" required>
         </label>
-        <label style="grid-column: 1 / -1">Description
+        <label class="full-width">Description
           <input name="description" placeholder="What does this office do?">
         </label>
-        <div style="align-self:end" class="actions">
+        <div class="form-end actions">
           <button type="submit" id="fac-submit">Add facility</button>
           <button type="button" id="fac-cancel" class="secondary" hidden>Cancel edit</button>
         </div>

@@ -87,7 +87,7 @@ app.get('/api/scenes', async (req, res) => {
         const dir = DIRECTIONS.includes(l.direction) ? l.direction : 'forward';
         source.hotSpots.push({
           direction: dir,
-          thumbnail: thumbImage(byId.get(l.target_node_id).image_path)
+          thumbnail: thumbImage(byId.get(l.target_node_id).image_path),
           pitch: l.pitch,
           yaw: l.yaw,
           type: 'custom',

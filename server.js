@@ -51,6 +51,14 @@ function optimizeImage(url, width) {
   return url;
 }
 
+// Small square preview used inside the round navigation nodes
+function thumbImage(url) {
+  if (url && url.includes('res.cloudinary.com') && url.includes('/upload/')) {
+    return url.replace('/upload/', '/upload/f_auto,q_auto,w_240,h_240,c_fill,g_center/');
+  }
+  return url;
+}
+
 // Returns all nodes and arrows in the format Pannellum expects
 const DIRECTIONS = ['forward', 'up', 'down'];
 app.get('/api/scenes', async (req, res) => {
@@ -62,6 +70,7 @@ app.get('/api/scenes', async (req, res) => {
     const [links] = await pool.query('SELECT * FROM directional_links');
 
     const scenes = {};
+    const byId = new Map(nodes.map(n => [n.node_id, n]));
     nodes.forEach(n => {
       scenes[`node_${n.node_id}`] = {
         title: n.node_name,
@@ -71,12 +80,14 @@ app.get('/api/scenes', async (req, res) => {
       };
     });
 
-        links.forEach(l => {
+      links.forEach(l => {
       const source = scenes[`node_${l.source_node_id}`];
       const target = scenes[`node_${l.target_node_id}`];
       if (source && target) {
         const dir = DIRECTIONS.includes(l.direction) ? l.direction : 'forward';
         source.hotSpots.push({
+          direction: dir,
+          thumbnail: thumbImage(byId.get(l.target_node_id).image_path)
           pitch: l.pitch,
           yaw: l.yaw,
           type: 'custom',

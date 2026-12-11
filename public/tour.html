@@ -34,12 +34,22 @@
       outline: 3px solid #f2b705; outline-offset: 2px; }
 
     /* Info markers inside the panorama */
-    .info-marker { width: 34px; height: 34px; border-radius: 50%; background: #f2b705;
+    .info-marker { width: 20px; height: 20px; border-radius: 50%; background: #f2b705;
                    border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); cursor: pointer;
                    display: block; text-align: center; line-height: 28px;
                    font: bold 18px Arial, sans-serif; color: #1a1a1a; }
     .info-marker::before { content: "i"; }
     .info-marker:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .info-label { position: absolute; left: 50%; top: 100%; margin-top: 8px; transform: translateX(-50%);
+                  padding: 4px 10px; border-radius: 10px; background: rgba(0,0,0,.85); color: #fff;
+                  font: bold 13px/1.3 Arial, sans-serif; text-align: center; white-space: nowrap;
+                  opacity: 0; pointer-events: none;
+                  transition: opacity .15s ease, margin-top .15s ease; }
+    .info-label small { display: block; font-weight: normal; font-size: 11px; opacity: .85; }
+    .info-marker:hover, .info-marker:focus-visible { z-index: 10; }
+    .info-marker:hover .info-label, .info-marker:focus-visible .info-label { opacity: 1; margin-top: 12px; }
+    @media (pointer: coarse) { .info-label { display: none; } }
+    @media (prefers-reduced-motion: reduce) { .info-label { transition: none; } }
     @media (pointer: coarse) {
       .info-marker { width: 44px; height: 44px; line-height: 38px; font-size: 22px; }
     }
@@ -84,24 +94,46 @@
       .toolbar { gap: 6px; }
       .tb-btn { padding: 0 .75rem; font-size: .95rem; }
     }
-        /* Direction arrows: blue = straight ahead, green = up, orange = down */
-    .nav-arrow { position: absolute; width: 52px; height: 52px; border-radius: 50%;
-                 border: 3px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,.55); cursor: pointer;
-                 background-repeat: no-repeat; background-position: center; background-size: 72%; }
-    .nav-arrow:hover, .nav-arrow:focus-visible { filter: brightness(1.2); }
-    .nav-arrow:focus-visible { outline: 3px solid #f2b705; outline-offset: 3px; }
-    .nav-forward { background-color: #1f6feb;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 27 24 16 35 27'/%3E%3Cpath d='M13 38 24 27 35 38'/%3E%3C/svg%3E"); }
-    .nav-up { background-color: #1b9e4b;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 37V12'/%3E%3Cpath d='M13 23 24 12 35 23'/%3E%3C/svg%3E"); }
-    .nav-down { background-color: #d9730d;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 11v25'/%3E%3Cpath d='M13 25 24 36 35 25'/%3E%3C/svg%3E"); }
-    .nav-up::after, .nav-down::after { position: absolute; left: 50%; top: 100%; margin-top: 4px;
-      transform: translateX(-50%); padding: 1px 7px; border-radius: 9px; background: rgba(0,0,0,.8);
-      color: #fff; font: bold 11px Arial, sans-serif; white-space: nowrap; }
-    .nav-up::after { content: "UP"; }
-    .nav-down::after { content: "DOWN"; }
-    @media (pointer: coarse) { .nav-arrow { width: 58px; height: 58px; } }
+
+    /* Preview-circle navigation nodes
+    --node  = size at rest, --hover = size when hovered (change these two numbers to resize) */
+    .nav-arrow { --node: 20; --hover: 40;
+                 position: absolute; width: calc(var(--node) * 1px); height: calc(var(--node) * 1px);
+                 cursor: pointer; }
+    .nav-bubble { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #1f6feb;
+                  background: #1f3a5f; box-shadow: 0 2px 8px rgba(0,0,0,.55);
+                  transform-origin: center; transition: transform .18s ease; }
+    .nav-bubble img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
+                      display: block; pointer-events: none; }
+    .nav-up .nav-bubble { border-color: #1b9e4b; }
+    .nav-down .nav-bubble { border-color: #d9730d; }
+    .nav-up .nav-bubble::after, .nav-down .nav-bubble::after {
+      position: absolute; top: -6px; right: -6px; width: 17px; height: 17px; border-radius: 50%;
+      color: #fff; font: bold 9px/13px Arial, sans-serif; text-align: center; border: 2px solid #fff; }
+    .nav-up .nav-bubble::after { content: "\25B2"; background: #1b9e4b; }
+    .nav-down .nav-bubble::after { content: "\25BC"; background: #d9730d; }
+
+    .nav-label { position: absolute; left: 50%; top: 100%; margin-top: 6px; transform: translateX(-50%);
+                 padding: 3px 10px; border-radius: 10px; background: rgba(0,0,0,.82); color: #fff;
+                 font: bold 13px Arial, sans-serif; white-space: nowrap; opacity: 0; pointer-events: none;
+                 transition: opacity .18s ease, margin-top .18s ease; }
+
+    .nav-arrow:hover, .nav-arrow:focus-visible { z-index: 10; }
+    .nav-arrow:hover .nav-bubble, .nav-arrow:focus-visible .nav-bubble {
+      transform: scale(calc(var(--hover) / var(--node))); }
+    .nav-arrow:hover .nav-label, .nav-arrow:focus-visible .nav-label {
+      opacity: 1; margin-top: calc(6px + (var(--hover) - var(--node)) * 0.5px); }
+    .nav-arrow:focus-visible { outline: none; }
+    .nav-arrow:focus-visible .nav-bubble { outline: 3px solid #f2b705; outline-offset: 2px; }
+
+    /* Touch screens have no hover: 44px is the smallest comfortable size for a finger */
+    @media (pointer: coarse) {
+      .nav-arrow { --node: 44; --hover: 44; }
+      .nav-label { opacity: 1; font-size: 12px; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .nav-bubble, .nav-label { transition: none; }
+    }
   </style>
 </head>
 <body>
@@ -239,10 +271,22 @@
 
     // ---------- Info markers inside the panorama ----------
     function markerSetup(div, args) {
+      const f = facilities.find(x => x.facility_id === args.id);
+
       div.setAttribute('role', 'button');
       div.setAttribute('tabindex', '0');
       div.setAttribute('aria-label', 'Information: ' + args.name);
-      div.title = args.name;
+
+      const label = document.createElement('span');
+      label.className = 'info-label';
+      label.textContent = args.name;
+      if (f && f.category) {
+        const cat = document.createElement('small');
+        cat.textContent = f.category;
+        label.append(cat);
+      }
+      div.append(label);
+
       div.addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -251,12 +295,29 @@
       });
     }
 
-    function arrowSetup(div, args) {
+        function arrowSetup(div, args) {
       const prefix = args.direction === 'up' ? 'Up. ' : args.direction === 'down' ? 'Down. ' : '';
       div.setAttribute('role', 'button');
       div.setAttribute('tabindex', '0');
       div.setAttribute('aria-label', prefix + args.name);
-      div.title = prefix + args.name;
+
+      const bubble = document.createElement('span');
+      bubble.className = 'nav-bubble';
+      if (args.thumb) {
+        const img = new Image();
+        img.alt = '';
+        img.decoding = 'async';
+        img.addEventListener('error', () => img.remove());   // falls back to the plain colored circle
+        img.src = args.thumb;
+        bubble.append(img);
+      }
+
+      const label = document.createElement('span');
+      label.className = 'nav-label';
+      label.textContent = args.name;
+
+      div.append(bubble, label);
+
       div.addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -272,7 +333,7 @@
             hs.clickHandlerFunc = (evt, id) => openCard(id);
             hs.clickHandlerArgs = hs.facilityId;
             hs.createTooltipFunc = markerSetup;
-            hs.createTooltipArgs = { id: hs.facilityId, name: hs.text };
+            hs.createTooltipArgs = { target: hs.targetScene, name: hs.text, direction: hs.direction, thumb: hs.thumbnail };
           } else if (hs.targetScene) {                  // direction arrow
             hs.clickHandlerFunc = () => viewer.loadScene(hs.targetScene);
             hs.createTooltipFunc = arrowSetup;

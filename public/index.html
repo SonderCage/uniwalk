@@ -6,23 +6,83 @@
   <meta name="theme-color" content="#1f3a5f">
   <title>UniWalk | Virtual Campus Tour</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/home.css">
 </head>
 <body>
   <header class="site-header">
     <h1>UniWalk</h1>
   </header>
 
-  <main class="hero">
-    <section class="overview-card" aria-labelledby="overview-title">
-      <div class="overview-image" role="img"
-           aria-label="Overview photo of the campus building">
+  <main class="home">
+    <div class="home-intro">
+      <h2>Explore the Campus</h2>
+      <p>Take a 360&deg; virtual tour of Lyceum of the Philippines University - Manila.</p>
+    </div>
+
+    <div class="map-card">
+      <div class="map-img">
+        <img src="images/overview.png" alt="Aerial view of the campus">
       </div>
-      <div class="overview-text">
-        <h2 id="overview-title">Explore the Campus</h2>
-        <p>Take a 360° virtual tour of Lyceum of the Philippines University - Manila.</p>
-        <a class="btn" href="tour.html">Start Virtual Tour</a>
+
+      <!-- Pin 1: Campus Entrance (two gates). left/top are percentages of the photo. -->
+      <div class="pin" style="left:38%; top:52%">
+        <button class="pin-btn" type="button" id="pin-entrance"
+                aria-haspopup="true" aria-expanded="false" aria-controls="pop-entrance"
+                aria-label="Campus Entrance: choose a gate">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+        </button>
+        <span class="pin-label">Campus Entrance</span>
+        <div class="pin-pop" id="pop-entrance" role="group" aria-label="Choose a gate" hidden>
+          <p>Choose a gate</p>
+          <a href="tour.html?start=Gate%201">Gate 1</a>
+          <a href="tour.html?start=Gate%202">Gate 2</a>
+        </div>
       </div>
-    </section>
+
+      <!-- Pin 2: ARC Library -->
+      <div class="pin" style="left:72%; top:54%">
+        <a class="pin-btn" href="tour.html?start=Library" aria-label="ARC Library: start the tour here">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+        </a>
+        <span class="pin-label">ARC Library</span>
+      </div>
+    </div>
+
+    <p class="map-hint">Tap a pin to start the tour from that area.</p>
+    <a class="btn" href="tour.html">Start Virtual Tour</a>
   </main>
+
+  <script>
+    var opener = null;
+
+    function closeMenus(returnFocus) {
+      document.querySelectorAll('.pin-pop').forEach(function (pop) { pop.hidden = true; });
+      document.querySelectorAll('.pin-btn[aria-haspopup]').forEach(function (b) {
+        b.setAttribute('aria-expanded', 'false');
+      });
+      if (returnFocus && opener) opener.focus();
+    }
+
+    document.querySelectorAll('.pin-btn[aria-haspopup]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var pop = document.getElementById(btn.getAttribute('aria-controls'));
+        var willOpen = pop.hidden;
+        closeMenus(false);
+        if (willOpen) {
+          pop.hidden = false;
+          btn.setAttribute('aria-expanded', 'true');
+          opener = btn;
+          pop.querySelector('a').focus();
+        }
+      });
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.pin')) closeMenus(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeMenus(true);
+    });
+  </script>
 </body>
 </html>

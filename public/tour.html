@@ -9,10 +9,22 @@
     href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
   <style>
     [hidden] { display: none !important; }
-    html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
-                 -webkit-text-size-adjust: 100%; font-family: Arial, Helvetica, sans-serif; }
+    html, body { 
+      margin: 0; 
+      height: 100%; 
+      overflow: hidden; 
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%; 
+      font-family: Arial, Helvetica, sans-serif; 
+    }
+
     /* fixed + inset avoids the phone address-bar height jumping that 100vh causes */
-    #panorama { position: fixed; inset: 0; background: #101820; touch-action: none; }
+    #panorama { 
+      position: fixed; 
+      inset: 0; 
+      background: #101820; 
+      touch-action: none; 
+    }
 
     #boot { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column;
             align-items: center; justify-content: center; gap: 1rem; padding: 2rem; text-align: center;
@@ -23,9 +35,9 @@
                border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    .toolbar { position: fixed; z-index: 20; display: flex; gap: 8px;
+    .toolbar { position: fixed; z-index: 50; display: flex; gap: 10px;
                top: calc(12px + env(safe-area-inset-top));
-               left: calc(52px + env(safe-area-inset-left)); }
+               left: 50%; transform: translateX(-50%); }
     .tb-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
               background: #1f3a5f; color: #fff; border: 2px solid #fff; padding: 0 1rem;
               border-radius: 8px; font-size: 1rem; font-weight: bold; text-decoration: none; cursor: pointer; }
@@ -119,7 +131,25 @@
       opacity: 1; margin-top: calc(6px + (var(--hover) - var(--node)) * 0.5px); }
     .nav-arrow:focus-visible { outline: none; }
     .nav-arrow:focus-visible .nav-bubble { outline: 3px solid #f2b705; outline-offset: 2px; }
-
+        /* Location title: bottom center */
+    .pnlm-panorama-info {
+      left: 50% !important;
+      transform: translateX(-50%);
+      bottom: calc(14px + env(safe-area-inset-bottom)) !important;
+      padding: 5px 16px !important;
+      border-radius: 10px !important;
+      background: rgba(0, 0, 0, .72) !important;
+      text-align: center;
+      max-width: calc(100% - 24px);
+    }
+    .pnlm-title-box {
+      display: block !important;
+      padding-left: 0 !important;
+      margin: 0 !important;
+      font-size: 25px !important;
+      font-weight: 700;
+      text-align: center;
+    }
     /* Touch screens have no hover: 44px is the smallest comfortable size for a finger */
     @media (pointer: coarse) {
       .nav-arrow { --node: 44; --hover: 44; }
@@ -359,6 +389,17 @@
       $('retry').hidden = false;
     }
 
+    // Reads ?start=Library from the address and finds the location with that name
+    function pickStart(data) {
+      const want = (new URLSearchParams(window.location.search).get('start') || '').trim().toLowerCase();
+      if (want) {
+        const id = Object.keys(data.scenes).find(k =>
+          (data.scenes[k].title || '').trim().toLowerCase() === want);
+        if (id) return id;
+      }
+      return data.firstScene;
+    }
+
     function start() {
       $('retry').hidden = true;
       document.querySelector('#boot .spinner').hidden = false;
@@ -381,7 +422,7 @@
 
         viewer = pannellum.viewer('panorama', {
           default: {
-            firstScene: data.firstScene,
+            firstScene: pickStart(data),
             sceneFadeDuration: 800,
             autoLoad: true,
             hfov: 100,
@@ -395,7 +436,7 @@
         viewer.on('scenechange', id => preloadNeighbours(id));
 
         setupDirectory();
-        preloadNeighbours(data.firstScene);
+        preloadNeighbours(pickStart(data));
       }).catch(showBootError);
     }
 

@@ -365,6 +365,7 @@ function parseFacility(b) {
     node_id: Number(b.node_id),
     facility_name: (b.facility_name || '').trim(),
     category: (b.category || '').trim(),
+    if (f.category === '__other') return { error: 'Type the category name' };
     description: (b.description || '').trim() || null,
     operating_hours: (b.operating_hours || '').trim() || null,
     contact_details: (b.contact_details || '').trim() || null,

@@ -57,12 +57,13 @@
     /* ---------- Forms and buttons ---------- */
     form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; margin-top: 1.25rem; }
     label { display: flex; flex-direction: column; font-weight: 600; font-size: .9rem; gap: .25rem; }
-    input, select { padding: .55rem; font-size: 1rem; border: 1px solid #888; border-radius: 6px; font-family: inherit; }
+    input, select, textarea { padding: .55rem; font-size: 1rem; border: 1px solid #888; border-radius: 6px; font-family: inherit; }
+    textarea { min-height: 130px; resize: vertical; line-height: 1.45; }
     button { background: #1f3a5f; color: #fff; border: 0; padding: .5rem 1rem; border-radius: 6px;
              font-weight: 700; font-family: inherit; cursor: pointer; }
     button.secondary { background: #6b7788; }
     button.danger { background: #b00020; }
-    :is(button, input, select, a, .scroll-box):focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+    :is(button, input, select, textarea, a, .scroll-box):focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
     .top :is(button, a):focus-visible { outline-color: #fff; }
     .msg { min-height: 1.2rem; margin: .5rem 0 0; font-weight: 700; }
     .msg.error { color: #b00020; }
@@ -168,12 +169,16 @@
           <input name="facility_name" required maxlength="120" placeholder="e.g. Registrar's Office">
         </label>
         <label>Category
-          <input name="category" required maxlength="50" list="cat-list" placeholder="e.g. Admissions">
-          <datalist id="cat-list">
-            <option value="Admissions"><option value="Academic"><option value="Student Services">
-          </datalist>
+          <select name="category" id="fac-category" required>
+            <option value="" disabled selected>Select a category</option>
+            <option value="Admissions">Admissions</option>
+            <option value="Academic">Academic</option>
+            <option value="Student Services">Student Services</option>
+            <option value="__other">Other</option>
+          </select>
+          <input name="category_other" id="fac-category-other" maxlength="50" placeholder="Type the category" hidden>
         </label>
-        <label>Location 
+        <label>Location
           <select name="node_id" id="fac-node-select" required></select>
         </label>
         <label>Operating hours
@@ -182,8 +187,15 @@
         <label>Contact details
           <input name="contact_details" maxlength="150" placeholder="phone or email">
         </label>
+        <label>Marker yaw (-180 to 180)
+          <input name="yaw" type="number" step="any" min="-180" max="180" value="0" required>
+        </label>
+        <label>Marker pitch (-90 to 90)
+          <input name="pitch" type="number" step="any" min="-90" max="90" value="0" required>
+        </label>
         <label style="grid-column: 1 / -1">Description
-          <input name="description" placeholder="What does this office do?">
+          <textarea name="description" rows="5" maxlength="2000"
+                    placeholder="What does this office do?"></textarea>
         </label>
         <div style="align-self:end" class="actions">
           <button type="submit" id="fac-submit">Add facility</button>
@@ -361,8 +373,21 @@
 
     // ---------- Facilities ----------
     const facForm = $('fac-form');
+    const catSelect = $('fac-category');
+    const catOther = $('fac-category-other');
 
+    function syncCategory() {
+      const other = catSelect.value === '__other';
+      catOther.hidden = !other;
+      catOther.required = other;
+      if (!other) catOther.value = '';
+    }
+    catSelect.addEventListener('change', () => {
+      syncCategory();
+      if (!catOther.hidden) catOther.focus();
+    });
     function resetFacForm() {
+      syncCategory();
       facForm.reset();
       facForm.elements.facility_id.value = '';
       $('fac-submit').textContent = 'Add facility';
@@ -373,7 +398,10 @@
       const el = facForm.elements;
       el.facility_id.value = f.facility_id;
       el.facility_name.value = f.facility_name;
-      el.category.value = f.category;
+      const known = [...catSelect.options].some(o => o.value === f.category && o.value !== '' && o.value !== '__other');
+      catSelect.value = known ? f.category : '__other';
+      syncCategory();
+      if (!known) catOther.value = f.category;
       el.node_id.value = f.node_id;
       el.operating_hours.value = f.operating_hours || '';
       el.contact_details.value = f.contact_details || '';
@@ -436,6 +464,8 @@
     $('link-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const body = Object.fromEntries(new FormData(e.target));
+      if (body.category === '__other') body.category = (body.category_other || '').trim();
+      delete body.category_other;
       try {
         await api('/api/admin/links', {
           method: 'POST',

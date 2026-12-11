@@ -374,8 +374,11 @@ function parseFacility(b) {
   if (!Number.isInteger(f.node_id)) return { error: 'Choose a location' };
   if (!f.facility_name || !f.category) return { error: 'Name and category are required' };
   if (f.facility_name.length > 120 || f.category.length > 50 ||
-      (f.operating_hours || '').length > 80 || (f.contact_details || '').length > 150) {
+     (f.operating_hours || '').length > 80 || (f.contact_details || '').length > 150) {
     return { error: 'One of the fields is too long' };
+  }
+  if ((f.description || '').length > 2000) {
+    return { error: 'Description is too long (maximum 2000 characters)' };
   }
   if (!Number.isFinite(f.yaw) || f.yaw < -180 || f.yaw > 180) return { error: 'Yaw must be between -180 and 180' };
   if (!Number.isFinite(f.pitch) || f.pitch < -90 || f.pitch > 90) return { error: 'Pitch must be between -90 and 90' };

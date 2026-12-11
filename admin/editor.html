@@ -153,7 +153,8 @@
       const nodeLabel = n => n.node_name + (n.is_active ? '' : ' (hidden)');
       fill($('node-select'), nodes, n => n.node_id, nodeLabel);
       fill($('target-select'), nodes, n => n.node_id, nodeLabel);
-      fill($('fac-select'), facs, f => f.facility_id, f => f.facility_name + ' (' + f.node_name + ')');
+      fill($('fac-select'), facs, f => f.facility_id,
+        f => f.facility_name + ' (' + f.node_name + ')' + (f.yaw === null || f.yaw === undefined ? ' - not placed' : ''));
       $('node-select').value = current;
     }
 

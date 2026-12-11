@@ -365,7 +365,6 @@ function parseFacility(b) {
     node_id: Number(b.node_id),
     facility_name: (b.facility_name || '').trim(),
     category: (b.category || '').trim(),
-    if (f.category === '__other') return { error: 'Type the category name' };
     description: (b.description || '').trim() || null,
     operating_hours: (b.operating_hours || '').trim() || null,
     contact_details: (b.contact_details || '').trim() || null,
@@ -374,6 +373,7 @@ function parseFacility(b) {
   };
   if (!Number.isInteger(f.node_id)) return { error: 'Choose a location' };
   if (!f.facility_name || !f.category) return { error: 'Name and category are required' };
+  if (f.category === '__other') return { error: 'Type the category name' };
   if (f.facility_name.length > 120 || f.category.length > 50 ||
      (f.operating_hours || '').length > 80 || (f.contact_details || '').length > 150) {
     return { error: 'One of the fields is too long' };

@@ -3,7 +3,7 @@ const fs = require('fs');
 
 const url = process.argv[2];
 if (!url || !/^https:\/\//.test(url)) {
-  console.log('Usage: node make-qr.js https://uniwalk.onrender.com');
+  console.log('Usage: node make-qr.js https://uniwalk.onrender.com/index.html');
   process.exit(1);
 }
 

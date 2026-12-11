@@ -5,52 +5,110 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dashboard | UniWalk Admin</title>
   <style>
-    body { margin:0; font-family:Arial, Helvetica, sans-serif; background:#f3f5f8; color:#1a1a1a; }
-    header { background:#1f3a5f; color:#fff; padding:1rem 2rem; display:flex;
-             justify-content:space-between; align-items:center; }
-    header h1 { margin:0; font-size:1.5rem; }
-    main { max-width:1000px; margin:2rem auto; padding:0 1rem; }
-    section { background:#fff; border-radius:8px; padding:1.25rem; margin-bottom:2rem;
-              box-shadow:0 2px 8px rgba(0,0,0,.08); }
-    h2 { margin-top:0; }
-    table { width:100%; border-collapse:collapse; }
-    th, td { padding:.6rem .75rem; text-align:left; border-bottom:1px solid #e1e5ea; vertical-align:middle; }
-    th { background:#e8edf3; }
-    form { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:.75rem; margin-top:1rem; }
-    label { display:flex; flex-direction:column; font-weight:bold; font-size:.9rem; gap:.25rem; }
-    input, select { padding:.55rem; font-size:1rem; border:1px solid #888; border-radius:6px; }
-    button { background:#1f3a5f; color:#fff; border:0; padding:.5rem 1rem; border-radius:6px;
-             font-weight:bold; cursor:pointer; }
-    button.secondary { background:#6b7788; }
-    button.danger { background:#b00020; }
-    header button { background:#f2b705; color:#1a1a1a; }
-    button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid #f2b705; outline-offset:2px; }
-    .msg { min-height:1.2rem; margin:.5rem 0 0; font-weight:bold; }
-    .msg.error { color:#b00020; }
-    .msg.ok { color:#1b7a2f; }
-    .actions { display:flex; gap:.4rem; flex-wrap:wrap; }
-    .table-wrap { overflow-x:auto; }
+    [hidden] { display: none !important; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f3f5f8; color: #1a1a1a;
+           font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+
+    /* ---------- Header ---------- */
+    .top { position: sticky; top: 0; z-index: 50; background: #1f3a5f; color: #fff;
+           display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+           gap: .75rem; padding: .7rem 1.25rem; }
+    .brand { margin: 0; font-size: 1.3rem; font-weight: 700; letter-spacing: .3px; }
+    .greeting { justify-self: center; min-width: 0; max-width: 45vw; overflow: hidden;
+                text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; font-weight: 600; }
+    .menu-wrap { justify-self: end; position: relative; }
+    .menu-btn { width: 44px; height: 44px; padding: 0; margin: 0; cursor: pointer;
+                display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px;
+                background: transparent; border: 2px solid #fff; border-radius: 8px; }
+    .menu-btn span { display: block; width: 22px; height: 3px; background: #fff; border-radius: 2px; }
+    .menu-btn:hover { background: rgba(255,255,255,.15); }
+
+    .menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 240px; margin: 0; padding: .4rem;
+            list-style: none; background: #fff; color: #1a1a1a; border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+    .menu li { margin: 0; }
+    .menu a, .menu button { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 .9rem;
+                            margin: 0; border: 0; border-radius: 8px; background: none; color: #1a1a1a;
+                            font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+    .menu a:hover, .menu button:hover { background: #e8edf3; }
+    .menu a[aria-current="true"] { background: #dbe5f2; }
+    .menu hr { border: 0; border-top: 1px solid #e1e5ea; margin: .35rem 0; }
+    .menu .logout { color: #b00020; }
+
+    /* ---------- Layout ---------- */
+    main { max-width: 1000px; margin: 1.5rem auto 3rem; padding: 0 1rem; }
+    .panel { background: #fff; border-radius: 10px; padding: 1.25rem; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    h2 { margin: 0 0 .75rem; }
+    .count { font-weight: 400; color: #4a5565; font-size: 1rem; }
+    .scroll-note { margin: .5rem 0 0; font-size: .85rem; color: #4a5565; }
+    .notice { margin-top: 1.25rem; padding: .85rem 1rem; border-radius: 8px; background: #e6f0ff; font-size: .95rem; }
+    .notice a { color: #1f3a5f; font-weight: 700; }
+    
+    /* Tables show 4 rows, then scroll inside their own box */
+    .scroll-box { --rows: 4; overflow: auto; border: 1px solid #e1e5ea; border-radius: 8px;
+                  max-height: calc(2.75rem + var(--rows) * 3.5rem); }
+    table { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 0; }
+    th, td { padding: 0 .75rem; text-align: left; border-bottom: 1px solid #e1e5ea; vertical-align: middle; }
+    thead th { position: sticky; top: 0; z-index: 1; height: 2.75rem; background: #e8edf3; }
+    tbody tr { height: 3.5rem; }
+    tbody tr:last-child td { border-bottom: 0; }
+
+    /* ---------- Forms and buttons ---------- */
+    form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; margin-top: 1.25rem; }
+    label { display: flex; flex-direction: column; font-weight: 600; font-size: .9rem; gap: .25rem; }
+    input, select { padding: .55rem; font-size: 1rem; border: 1px solid #888; border-radius: 6px; font-family: inherit; }
+    button { background: #1f3a5f; color: #fff; border: 0; padding: .5rem 1rem; border-radius: 6px;
+             font-weight: 700; font-family: inherit; cursor: pointer; }
+    button.secondary { background: #6b7788; }
+    button.danger { background: #b00020; }
+    :is(button, input, select, a, .scroll-box):focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+    .top :is(button, a):focus-visible { outline-color: #fff; }
+    .msg { min-height: 1.2rem; margin: .5rem 0 0; font-weight: 700; }
+    .msg.error { color: #b00020; }
+    .msg.ok { color: #1b7a2f; }
+    .actions { display: flex; gap: .4rem; flex-wrap: nowrap; white-space: nowrap; }
+
+    @media (max-width: 560px) {
+      .top { grid-template-columns: auto 1fr auto; padding: .6rem .75rem; }
+      .brand { font-size: 1.05rem; }
+      .greeting { font-size: .9rem; max-width: none; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>UniWalk Admin</h1>
-    <div>
-      <a href="editor.html" style="color:#fff;font-weight:bold;margin-right:1rem">Visual Editor</a>
-      <span id="who"></span>
-      <button id="logout">Log out</button>
+  <header class="top">
+    <h1 class="brand">UniWalk Admin</h1>
+    <div class="greeting" id="who" aria-live="polite"></div>
+
+    <div class="menu-wrap">
+      <button id="menu-btn" class="menu-btn" type="button" aria-label="Open menu"
+              aria-expanded="false" aria-controls="menu">
+        <span></span><span></span><span></span>
+      </button>
+      <ul id="menu" class="menu" hidden>
+        <li><a href="editor.html">Visual Editor</a></li>
+        <li><hr></li>
+        <li><a href="#locations" data-tab="locations">Panorama Locations</a></li>
+        <li><a href="#arrows" data-tab="arrows">Arrows</a></li>
+        <li><a href="#facilities" data-tab="facilities">Facilities</a></li>
+        <li><hr></li>
+        <li><button id="logout" class="logout" type="button">Log out</button></li>
+      </ul>
     </div>
   </header>
 
   <main>
-    <section aria-labelledby="loc-title">
-      <h2 id="loc-title">Panorama Locations</h2>
-      <div class="table-wrap">
+    <!-- ================= Locations ================= -->
+    <section id="tab-locations" class="panel" aria-labelledby="loc-title">
+      <h2 id="loc-title">Panorama Locations <span class="count" id="node-count"></span></h2>
+      <div class="scroll-box" id="node-box" tabindex="0" role="region" aria-label="Locations list">
         <table>
           <thead><tr><th>ID</th><th>Name</th><th>Area</th><th>Active</th><th>Actions</th></tr></thead>
           <tbody id="node-rows"></tbody>
         </table>
       </div>
+      <p id="node-note" class="scroll-note" hidden>Showing 4 at a time. Scroll the list to see more.</p>
 
       <form id="node-form">
         <label>Name
@@ -59,22 +117,24 @@
         <label>Building / Area
           <input name="building_area" maxlength="100" placeholder="e.g. Main Building">
         </label>
-        <label>360° image (2:1 JPG/PNG/WebP)
+        <label>360&deg; image (2:1 JPG/PNG/WebP)
           <input name="image" type="file" accept="image/jpeg,image/png,image/webp" required>
         </label>
-        <div class="form-end"><button type="submit">Add location</button></div>
+        <div style="align-self:end"><button type="submit">Add location</button></div>
       </form>
       <p id="node-msg" class="msg" role="status"></p>
     </section>
 
-    <section aria-labelledby="link-title">
-      <h2 id="link-title">Arrows (links between locations)</h2>
-      <div class="table-wrap">
+    <!-- ================= Arrows ================= -->
+    <section id="tab-arrows" class="panel" aria-labelledby="link-title" hidden>
+      <h2 id="link-title">Arrows (links between locations) <span class="count" id="link-count"></span></h2>
+      <div class="scroll-box" id="link-box" tabindex="0" role="region" aria-label="Arrows list">
         <table>
           <thead><tr><th>From</th><th>To</th><th>Label</th><th>Yaw</th><th>Pitch</th><th></th></tr></thead>
           <tbody id="link-rows"></tbody>
         </table>
       </div>
+      <p id="link-note" class="scroll-note" hidden>Showing 4 at a time. Scroll the list to see more.</p>
 
       <form id="link-form">
         <label>From
@@ -86,25 +146,21 @@
         <label>Label
           <input name="arrow_label" maxlength="100" placeholder="e.g. Go to Library">
         </label>
-        <label>Yaw (-180 to 180)
-          <input name="yaw" type="number" step="any" min="-180" max="180" required>
-        </label>
-        <label>Pitch (-90 to 90)
-          <input name="pitch" type="number" step="any" min="-90" max="90" value="-5" required>
-        </label>
-        <div class="form-end"><button type="submit">Add arrow</button></div>
+        <div style="align-self:end"><button type="submit">Add arrow</button></div>
       </form>
       <p id="link-msg" class="msg" role="status"></p>
     </section>
 
-    <section aria-labelledby="fac-title">
-      <h2 id="fac-title">Facilities (offices, rooms, services)</h2>
-      <div class="table-wrap">
+    <!-- ================= Facilities ================= -->
+    <section id="tab-facilities" class="panel" aria-labelledby="fac-title" hidden>
+      <h2 id="fac-title">Facilities (offices, rooms, services) <span class="count" id="fac-count"></span></h2>
+      <div class="scroll-box" id="fac-box" tabindex="0" role="region" aria-label="Facilities list">
         <table>
           <thead><tr><th>Name</th><th>Category</th><th>Location</th><th>Hours</th><th>Actions</th></tr></thead>
           <tbody id="fac-rows"></tbody>
         </table>
       </div>
+      <p id="fac-note" class="scroll-note" hidden>Showing 4 at a time. Scroll the list to see more.</p>
 
       <form id="fac-form">
         <input type="hidden" name="facility_id">
@@ -117,7 +173,7 @@
             <option value="Admissions"><option value="Academic"><option value="Student Services">
           </datalist>
         </label>
-        <label>Location (where the marker appears)
+        <label>Location 
           <select name="node_id" id="fac-node-select" required></select>
         </label>
         <label>Operating hours
@@ -126,16 +182,10 @@
         <label>Contact details
           <input name="contact_details" maxlength="150" placeholder="phone or email">
         </label>
-        <label>Marker yaw (-180 to 180)
-          <input name="yaw" type="number" step="any" min="-180" max="180" value="0" required>
-        </label>
-        <label>Marker pitch (-90 to 90)
-          <input name="pitch" type="number" step="any" min="-90" max="90" value="0" required>
-        </label>
-        <label class="full-width">Description
+        <label style="grid-column: 1 / -1">Description
           <input name="description" placeholder="What does this office do?">
         </label>
-        <div class="form-end actions">
+        <div style="align-self:end" class="actions">
           <button type="submit" id="fac-submit">Add facility</button>
           <button type="button" id="fac-cancel" class="secondary" hidden>Cancel edit</button>
         </div>
@@ -145,6 +195,11 @@
   </main>
 
   <script>
+    const $ = id => document.getElementById(id);
+    const VISIBLE_ROWS = 4;   // how many rows each list shows before it scrolls
+    document.documentElement.style.setProperty('--rows', VISIBLE_ROWS);
+    document.querySelectorAll('.scroll-box').forEach(b => b.style.setProperty('--rows', VISIBLE_ROWS));
+
     async function api(url, options = {}) {
       const res = await fetch(url, options);
       if (res.status === 401) { window.location.href = '/login.html'; throw new Error('Not logged in'); }
@@ -154,7 +209,7 @@
     }
 
     function show(id, text, ok) {
-      const el = document.getElementById(id);
+      const el = $(id);
       el.textContent = text;
       el.className = 'msg ' + (ok ? 'ok' : 'error');
     }
@@ -174,10 +229,58 @@
       return b;
     }
 
+    function updateList(prefix, count) {
+      $(prefix + '-count').textContent = '(' + count + ')';
+      $(prefix + '-note').hidden = count <= VISIBLE_ROWS;
+    }
+
+    function scrollToEnd(boxId) {
+      const box = $(boxId);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // ---------- Menu ----------
+    const menuBtn = $('menu-btn');
+    const menu = $('menu');
+
+    function setMenu(open) {
+      menu.hidden = !open;
+      menuBtn.setAttribute('aria-expanded', String(open));
+      menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    }
+
+    menuBtn.addEventListener('click', () => {
+      setMenu(menu.hidden);
+      if (!menu.hidden) menu.querySelector('a, button').focus();
+    });
+    menu.addEventListener('click', e => { if (e.target.closest('a, button')) setMenu(false); });
+    document.addEventListener('click', e => {
+      if (!menu.hidden && !e.target.closest('.menu-wrap')) setMenu(false);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !menu.hidden) { setMenu(false); menuBtn.focus(); }
+    });
+
+    // ---------- Tabs (driven by the #hash in the address) ----------
+    const TABS = ['locations', 'arrows', 'facilities'];
+
+    function showTab() {
+      let name = window.location.hash.slice(1);
+      if (!TABS.includes(name)) name = 'locations';
+      TABS.forEach(t => { $('tab-' + t).hidden = t !== name; });
+      document.querySelectorAll('#menu a[data-tab]').forEach(a => {
+        a.setAttribute('aria-current', String(a.dataset.tab === name));
+      });
+    }
+    window.addEventListener('hashchange', showTab);
+    showTab();
+
+    // ---------- Locations ----------
     async function loadNodes() {
       const nodes = await api('/api/admin/nodes');
-      const tbody = document.getElementById('node-rows');
+      const tbody = $('node-rows');
       tbody.innerHTML = '';
+      updateList('node', nodes.length);
 
       nodes.forEach(n => {
         const tr = document.createElement('tr');
@@ -222,9 +325,8 @@
         tbody.append(tr);
       });
 
-      // fill the two dropdowns in the arrow form
       ['source-select', 'target-select', 'fac-node-select'].forEach(id => {
-        const sel = document.getElementById(id);
+        const sel = $(id);
         sel.innerHTML = '';
         nodes.forEach(n => {
           const opt = document.createElement('option');
@@ -235,10 +337,13 @@
       });
     }
 
+    // ---------- Arrows ----------
     async function loadLinks() {
       const links = await api('/api/admin/links');
-      const tbody = document.getElementById('link-rows');
+      const tbody = $('link-rows');
       tbody.innerHTML = '';
+      updateList('link', links.length);
+
       links.forEach(l => {
         const tr = document.createElement('tr');
         tr.append(cell(l.source_name), cell(l.target_name), cell(l.arrow_label || ''), cell(l.yaw), cell(l.pitch));
@@ -254,13 +359,14 @@
       });
     }
 
-  const facForm = document.getElementById('fac-form');
+    // ---------- Facilities ----------
+    const facForm = $('fac-form');
 
     function resetFacForm() {
       facForm.reset();
       facForm.elements.facility_id.value = '';
-      document.getElementById('fac-submit').textContent = 'Add facility';
-      document.getElementById('fac-cancel').hidden = true;
+      $('fac-submit').textContent = 'Add facility';
+      $('fac-cancel').hidden = true;
     }
 
     function startEdit(f) {
@@ -274,16 +380,18 @@
       el.description.value = f.description || '';
       el.yaw.value = f.yaw ?? 0;
       el.pitch.value = f.pitch ?? 0;
-      document.getElementById('fac-submit').textContent = 'Save changes';
-      document.getElementById('fac-cancel').hidden = false;
+      $('fac-submit').textContent = 'Save changes';
+      $('fac-cancel').hidden = false;
       facForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
       el.facility_name.focus();
     }
 
     async function loadFacilities() {
       const list = await api('/api/admin/facilities');
-      const tbody = document.getElementById('fac-rows');
+      const tbody = $('fac-rows');
       tbody.innerHTML = '';
+      updateList('fac', list.length);
+
       list.forEach(f => {
         const tr = document.createElement('tr');
         tr.append(cell(f.facility_name), cell(f.category), cell(f.node_name), cell(f.operating_hours || ''));
@@ -306,6 +414,40 @@
       });
     }
 
+    async function refresh() {
+      await loadNodes();
+      await loadLinks();
+      await loadFacilities();
+    }
+
+    // ---------- Forms ----------
+    $('node-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      try {
+        await api('/api/admin/nodes', { method: 'POST', body: new FormData(form) });
+        form.reset();
+        show('node-msg', 'Location added.', true);
+        await refresh();
+        scrollToEnd('node-box');
+      } catch (err) { show('node-msg', err.message, false); }
+    });
+
+    $('link-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target));
+      try {
+        await api('/api/admin/links', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        show('link-msg', 'Arrow added.', true);
+        await refresh();
+        scrollToEnd('link-box');
+      } catch (err) { show('link-msg', err.message, false); }
+    });
+
     facForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const body = Object.fromEntries(new FormData(facForm));
@@ -319,51 +461,22 @@
         });
         resetFacForm();
         show('fac-msg', id ? 'Facility updated.' : 'Facility added.', true);
-        refresh();
+        await refresh();
+        if (!id) scrollToEnd('fac-box');
       } catch (err) { show('fac-msg', err.message, false); }
     });
 
-    document.getElementById('fac-cancel').addEventListener('click', resetFacForm);
-  
-    async function refresh() {
-      await loadNodes();
-      await loadLinks();
-      await loadFacilities();
-    }
+    $('fac-cancel').addEventListener('click', resetFacForm);
 
-    document.getElementById('node-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const form = e.target;
-      try {
-        await api('/api/admin/nodes', { method: 'POST', body: new FormData(form) });
-        form.reset();
-        show('node-msg', 'Location added.', true);
-        refresh();
-      } catch (err) { show('node-msg', err.message, false); }
-    });
-
-    document.getElementById('link-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const body = Object.fromEntries(new FormData(e.target));
-      try {
-        await api('/api/admin/links', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
-        });
-        show('link-msg', 'Arrow added.', true);
-        refresh();
-      } catch (err) { show('link-msg', err.message, false); }
-    });
-
-    document.getElementById('logout').addEventListener('click', async () => {
+    $('logout').addEventListener('click', async () => {
       await fetch('/api/logout', { method: 'POST' });
       window.location.href = '/login.html';
     });
 
+    // ---------- Start ----------
     (async () => {
       const user = await api('/api/me');
-      document.getElementById('who').textContent = 'Hello, ' + user.name + '  ';
+      $('who').textContent = 'Hello, ' + user.name;
       refresh();
     })();
   </script>

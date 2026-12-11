@@ -313,6 +313,24 @@ app.post('/api/admin/links', requireAdmin, async (req, res) => {
   }
 });
 
+app.put('/api/admin/links/:id', requireAdmin, async (req, res) => {
+  try {
+    const direction = req.body.direction;
+    if (!DIRECTIONS.includes(direction)) {
+      return res.status(400).json({ error: 'Direction must be forward, up or down' });
+    }
+    const [result] = await pool.query(
+      'UPDATE directional_links SET direction = ? WHERE link_id = ?',
+      [direction, req.params.id]
+    );
+    if (!result.affectedRows) return res.status(404).json({ error: 'Arrow not found' });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to update arrow' });
+  }
+});
+
 app.delete('/api/admin/links/:id', requireAdmin, async (req, res) => {
   try {
     await pool.query('DELETE FROM directional_links WHERE link_id = ?', [req.params.id]);

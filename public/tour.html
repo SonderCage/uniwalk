@@ -91,18 +91,28 @@
     }
 
     /* Facility card */
-    .backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55);
-                display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    /* Info popover, placed next to the clicked marker */
+    .popover { position: fixed; z-index: 40; width: min(340px, calc(100vw - 16px));
+               background: #fff; color: #1a1a1a; border-radius: 14px;
+               box-shadow: 0 10px 32px rgba(0,0,0,.5); }
+    .pop-body { max-height: 70vh; max-height: 70dvh; overflow-y: auto; border-radius: 14px;
+                padding: 1rem 1.1rem 1.1rem; overscroll-behavior: contain; }
+    .pop-arrow { position: absolute; left: var(--arrow-x, 50%); width: 14px; height: 14px;
+                 background: #fff; transform: rotate(45deg); }
+    .popover.below .pop-arrow { top: -7px; }
+    .popover.above .pop-arrow { bottom: -7px; }
+    .popover.center .pop-arrow { display: none; }
+    .pop-body h2 { margin: 0 2.2rem .25rem 0; font-size: 1.15rem; }
+    .pop-body .cat { margin: 0 0 .75rem; color: #4a5565; font-weight: 700; font-size: .9rem; }
+    .pop-body #card-desc { margin: 0; }
+    .pop-body dt { font-weight: 700; margin-top: .75rem; }
+    .pop-body dd { margin: .2rem 0 0; overflow-wrap: anywhere; }
+    .pop-close { position: absolute; top: 4px; right: 4px; z-index: 2; width: 44px; height: 44px;
+                 border: 0; background: none; font-size: 1.6rem; cursor: pointer; color: inherit; }
+    .pop-close:focus-visible { outline: 3px solid #f2b705; outline-offset: -3px; border-radius: 8px; }
+    .info-marker.is-open .info-label { display: none; }
     #card-desc { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5; }
-    .card { position: relative; background: #fff; border-radius: 14px; max-width: 460px; width: 100%;
-            padding: 1.5rem; max-height: 85vh; max-height: 85dvh; overflow-y: auto;
-            overscroll-behavior: contain; }
-    .card h2 { margin: 0 2.5rem .25rem 0; }
-    .card .cat { margin: 0 0 1rem; color: #4a5565; font-weight: bold; }
-    .card dt { font-weight: bold; margin-top: .75rem; }
-    .card dd { margin: .2rem 0 0; overflow-wrap: anywhere; }
-    .card-close { position: absolute; top: .4rem; right: .4rem; background: none; border: 0;
-                  font-size: 1.8rem; cursor: pointer; min-width: 44px; min-height: 44px; }
+
     @media (max-width: 480px) {
       .toolbar { gap: 6px; }
       .tb-btn { padding: 0 .75rem; font-size: .95rem; }
@@ -189,9 +199,10 @@
     <p id="empty" hidden>No matching facilities.</p>
   </aside>
 
-  <div id="backdrop" class="backdrop" hidden>
-    <div class="card" role="dialog" aria-modal="true" aria-labelledby="card-title">
-      <button id="card-close" class="card-close" type="button" aria-label="Close">&times;</button>
+  <div id="popover" class="popover" role="dialog" aria-labelledby="card-title" hidden>
+    <span class="pop-arrow" aria-hidden="true"></span>
+    <button id="pop-close" class="pop-close" type="button" aria-label="Close">&times;</button>
+    <div id="pop-body" class="pop-body">
       <h2 id="card-title"></h2>
       <p id="card-cat" class="cat"></p>
       <p id="card-desc"></p>
@@ -212,26 +223,112 @@
     let lastFocus = null;
     const preloaded = new Set();
 
-    // ---------- Facility card ----------
-    function openCard(facilityId) {
+    // ---------- Info popover ----------
+    const markerEls = {};      // facilityId -> the marker element in the panorama
+    let openAnchor = null;
+    let openFor = null;
+    let pendingFacility = null;
+
+    function placePopover(anchor) {
+      const pop = $('popover');
+      const body = $('pop-body');
+      const M = 8, GAP = 12;
+
+      body.style.maxHeight = '';
+      pop.classList.remove('above', 'below', 'center');
+      pop.style.left = '0px';
+      pop.style.top = '0px';
+
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const w = pop.offsetWidth;
+      let h = pop.offsetHeight;
+
+      const r = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : null;
+      const visible = r && r.width > 0 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+
+      if (!visible) {                       // no marker on screen: centre it
+        pop.classList.add('center');
+        pop.style.left = Math.max(M, (vw - w) / 2) + 'px';
+        pop.style.top = Math.max(M, (vh - h) / 2) + 'px';
+        return;
+      }
+
+      const below = vh - r.bottom - GAP - M;
+      const above = r.top - GAP - M;
+      const side = (below >= h || below >= above) ? 'below' : 'above';
+      const avail = side === 'below' ? below : above;
+      if (h > avail) {                      // not enough room: let the body scroll
+        body.style.maxHeight = Math.max(140, avail) + 'px';
+        h = pop.offsetHeight;
+      }
+
+      let top = side === 'below' ? r.bottom + GAP : r.top - GAP - h;
+      top = Math.min(Math.max(M, top), vh - h - M);
+      const cx = r.left + r.width / 2;
+      const left = Math.min(Math.max(M, cx - w / 2), vw - w - M);
+
+      pop.style.left = left + 'px';
+      pop.style.top = top + 'px';
+      pop.classList.add(side);
+      const ax = Math.min(Math.max(18, cx - left), w - 18);
+      pop.style.setProperty('--arrow-x', (ax - 7) + 'px');
+    }
+
+    function closePopover(restoreFocus) {
+      if ($('popover').hidden) return;
+      $('popover').hidden = true;
+      if (openAnchor) openAnchor.classList.remove('is-open');
+      openAnchor = null;
+      openFor = null;
+      if (restoreFocus && lastFocus && document.contains(lastFocus)) lastFocus.focus();
+    }
+
+    function openPopover(facilityId, anchor) {
+      if (openFor === facilityId) { closePopover(false); return; }   // click the same marker again to close
       const f = facilities.find(x => x.facility_id === facilityId);
       if (!f) return;
+      closePopover(false);
+
       $('card-title').textContent = f.facility_name;
       $('card-cat').textContent = f.category;
       $('card-desc').textContent = f.description || 'No description available.';
       $('card-hours').textContent = f.operating_hours || 'Not listed';
       $('card-contact').textContent = f.contact_details || 'Not listed';
+
       lastFocus = document.activeElement;
-      $('backdrop').hidden = false;
-      $('card-close').focus();
+      const pop = $('popover');
+      pop.style.visibility = 'hidden';
+      pop.hidden = false;
+      placePopover(anchor);
+      pop.style.visibility = '';
+
+      openFor = facilityId;
+      openAnchor = anchor || null;
+      if (anchor) anchor.classList.add('is-open');
+      $('pop-close').focus({ preventScroll: true });
     }
 
-    function closeCard() {
-      $('backdrop').hidden = true;
-      if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+    // Directory: turn the view to the marker, then open its popover there
+    function showFacility(f) {
+      pendingFacility = f.facility_id;
+      const sceneId = 'node_' + f.node_id;
+      if (viewer.getScene() === sceneId) focusPending();
+      else viewer.loadScene(sceneId);
+    }
+
+    function focusPending() {
+      if (pendingFacility === null) return;
+      const id = pendingFacility;
+      pendingFacility = null;
+      const f = facilities.find(x => x.facility_id === id);
+      const scene = f && sceneData['node_' + f.node_id];
+      const hs = scene && scene.hotSpots.find(h => h.facilityId === id);
+      if (hs) viewer.lookAt(hs.pitch, hs.yaw, viewer.getHfov(), false);
+      setTimeout(() => openPopover(id, markerEls[id]), 200);
     }
 
     // ---------- Directory ----------
+    closePopover(false);
     function openDrawer() {
       $('drawer').hidden = false;
       $('open-dir').setAttribute('aria-expanded', 'true');
@@ -269,10 +366,9 @@
         btn.append(small);
 
         btn.addEventListener('click', () => {
-          viewer.loadScene('node_' + f.node_id);
           $('drawer').hidden = true;
           $('open-dir').setAttribute('aria-expanded', 'false');
-          openCard(f.facility_id);
+          showFacility(f);
         });
 
         li.append(btn);
@@ -295,6 +391,7 @@
 
     // ---------- Info markers inside the panorama ----------
     function markerSetup(div, args) {
+      markerEls[args.id] = div;
       const f = facilities.find(x => x.facility_id === args.id);
 
       div.setAttribute('role', 'button');
@@ -314,7 +411,7 @@
       div.addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          openCard(args.id);
+          openPopover(args.id, div);
         }
       });
     }
@@ -353,7 +450,7 @@
       Object.values(scenes).forEach(scene => {
         scene.hotSpots.forEach(hs => {
           if (hs.facilityId !== undefined) {            // info marker
-            hs.clickHandlerFunc = (evt, id) => openCard(id);
+            hs.clickHandlerFunc = (evt, id) => openPopover(id, markerEls[id]);
             hs.clickHandlerArgs = hs.facilityId;
             hs.createTooltipFunc = markerSetup;
             hs.createTooltipArgs = { target: hs.targetScene, name: hs.text, thumb: hs.thumbnail };
@@ -432,8 +529,8 @@
           scenes: sceneData
         });
 
-        viewer.on('load', () => { $('boot').hidden = true; });
-        viewer.on('scenechange', id => preloadNeighbours(id));
+        viewer.on('load', () => { $('boot').hidden = true; focusPending(); });
+        viewer.on('scenechange', id => { closePopover(false); preloadNeighbours(id); });
 
         setupDirectory();
         preloadNeighbours(pickStart(data));
@@ -444,11 +541,18 @@
     $('retry').addEventListener('click', start);
     $('open-dir').addEventListener('click', openDrawer);
     $('close-dir').addEventListener('click', closeDrawer);
-    $('card-close').addEventListener('click', closeCard);
-    $('backdrop').addEventListener('click', e => { if (e.target === $('backdrop')) closeCard(); });
+    $('pop-close').addEventListener('click', () => closePopover(true));
+
+    // click anywhere else, drag or zoom the panorama: the popover closes
+    document.addEventListener('pointerdown', e => {
+      if (!e.target.closest('#popover, .info-marker')) closePopover(false);
+    }, true);
+    $('panorama').addEventListener('wheel', () => closePopover(false), { passive: true });
+    window.addEventListener('resize', () => closePopover(false));
+
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
-      if (!$('backdrop').hidden) closeCard();
+      if (!$('popover').hidden) closePopover(true);
       else if (!$('drawer').hidden) closeDrawer();
     });
 

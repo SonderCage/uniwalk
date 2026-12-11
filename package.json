@@ -28,5 +28,8 @@
     "express-session": "^1.19.0",
     "multer": "^2.5.0",
     "mysql2": "^3.26.1"
+  },
+  "devDependencies": {
+    "qrcode": "^1.5.4"
   }
 }

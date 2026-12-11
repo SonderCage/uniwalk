@@ -43,8 +43,6 @@
     .ed-arrow { background: #1f6feb; }
     .ed-info { background: #f2b705; }
     .ed-pending { background: #e5173f; }
-    .ed-up { background: #1b9e4b; }
-    .ed-down { background: #d9730d; }
     li { flex-wrap: wrap; }
     li select { padding: .3rem; font-size: .85rem; }
     @media (max-width: 800px) {
@@ -61,10 +59,8 @@
     <a class="back" href="/admin/">&larr; Dashboard</a>
     <h1>Visual Editor</h1>
     <p class="legend">
-      <span style="background:#1f6feb"></span>Straight
-      <span style="background:#1b9e4b"></span>Up
-      <span style="background:#d9730d"></span>Down
-      <span style="background:#f2b705"></span>Info
+      <span style="background:#1f6feb"></span>Arrow
+      <span style="background:#f2b705"></span>Info marker
       <span style="background:#e5173f"></span>New spot
     </p>
 
@@ -82,13 +78,6 @@
     <form id="arrow-form">
       <label>Goes to
         <select id="target-select"></select>
-      </label>
-      <label>Direction
-        <select id="direction-select">
-          <option value="forward">Straight ahead</option>
-          <option value="up">Up (stairs, ramp, elevator)</option>
-          <option value="down">Down (stairs, ramp, elevator)</option>
-        </select>
       </label>
       <label>Label
         <input id="arrow-label" maxlength="100" placeholder="e.g. Go to Library">
@@ -163,62 +152,33 @@
       $('node-select').value = current;
     }
 
-    const DIR_LABELS = { forward: 'Straight ahead', up: 'Up', down: 'Down' };
-    const REVERSE = { forward: 'forward', up: 'down', down: 'up' };
-
-    function renderArrowList() {
-      const list = $('arrow-list');
-      list.innerHTML = '';
-      const mine = links.filter(l => l.source_node_id === current);
-      $('no-arrows').hidden = mine.length > 0;
-      mine.forEach(l => {
-        const li = document.createElement('li');
-
-        const text = document.createElement('span');
-        text.textContent = '\u2192 ' + l.target_name + (l.arrow_label ? ' ("' + l.arrow_label + '")' : '');
-
-        const sel = document.createElement('select');
-        sel.setAttribute('aria-label', 'Direction of the arrow to ' + l.target_name);
-        Object.keys(DIR_LABELS).forEach(k => {
-          const opt = document.createElement('option');
-          opt.value = k;
-          opt.textContent = DIR_LABELS[k];
-          sel.append(opt);
-        });
-        sel.value = l.direction || 'forward';
-        sel.addEventListener('change', async () => {
-          try {
-            const view = currentView();
-            await api('/api/admin/links/' + l.link_id, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ direction: sel.value })
-            });
-            await loadAll();
-            rebuild(view);
-            say('Direction updated.', true);
-          } catch (e) { say(e.message, false); }
-        });
-
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'danger';
-        del.textContent = 'Delete';
-        del.addEventListener('click', async () => {
-          if (!window.confirm('Delete this arrow?')) return;
-          try {
-            const view = currentView();
-            await api('/api/admin/links/' + l.link_id, { method: 'DELETE' });
-            await loadAll();
-            rebuild(view);
-            say('Arrow deleted.', true);
-          } catch (e) { say(e.message, false); }
-        });
-
-        li.append(text, sel, del);
-        list.append(li);
-      });
-    }
+ function renderArrowList() {
+   const list = $('arrow-list');
+   list.innerHTML = '';
+   const mine = links.filter(l => l.source_node_id === current);
+   $('no-arrows').hidden = mine.length > 0;
+   mine.forEach(l => {
+     const li = document.createElement('li');
+     const text = document.createElement('span');
+     text.textContent = '\u2192 ' + l.target_name + (l.arrow_label ? ' ("' + l.arrow_label + '")' : '');
+     const del = document.createElement('button');
+     del.type = 'button';
+     del.className = 'danger';
+     del.textContent = 'Delete';
+     del.addEventListener('click', async () => {
+       if (!window.confirm('Delete this arrow?')) return;
+       try {
+         const view = currentView();
+         await api('/api/admin/links/' + l.link_id, { method: 'DELETE' });
+         await loadAll();
+         rebuild(view);
+         say('Arrow deleted.', true);
+       } catch (e) { say(e.message, false); }
+     });
+     li.append(text, del);
+     list.append(li);
+   });
+ }
 
     function currentView() {
       return viewer ? { yaw: viewer.getYaw(), pitch: viewer.getPitch(), hfov: viewer.getHfov() } : {};
@@ -239,7 +199,7 @@
 
       const hotSpots = [];
       links.filter(l => l.source_node_id === current).forEach(l => hotSpots.push({
-        pitch: l.pitch, yaw: l.yaw, type: 'custom', cssClass: 'ed-arrow ed-' + (l.direction || 'forward'),
+        pitch: l.pitch, yaw: l.yaw, type: 'custom', cssClass: 'ed-arrow' + (l.direction || 'forward'),
         text: 'Arrow to ' + l.target_name + (l.arrow_label ? ' ("' + l.arrow_label + '")' : '')
       }));
       facs.filter(f => f.node_id === current && f.yaw !== null && f.yaw !== undefined).forEach(f => hotSpots.push({
@@ -295,44 +255,43 @@
     });
 
     // ---------- Save an arrow ----------
-    $('arrow-form').addEventListener('submit', async e => {
-      e.preventDefault();
-      if (!pending) return say('Click the panorama first.', false);
-      const target = Number($('target-select').value);
-      if (target === current) return say('Choose a different location to go to.', false);
+ $('arrow-form').addEventListener('submit', async e => {
+   e.preventDefault();
+   if (!pending) return say('Click the panorama first.', false);
+   const target = Number($('target-select').value);
+   if (target === current) return say('Choose a different location to go to.', false);
 
-      const post = body => api('/api/admin/links', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
+   const post = body => api('/api/admin/links', {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json' },
+     body: JSON.stringify(body)
+   });
 
-      try {
-        const view = currentView();
-        await post({
-          source_node_id: current, target_node_id: target,
-          yaw: pending.yaw, pitch: pending.pitch,
-          arrow_label: $('arrow-label').value.trim()
-        });
+   try {
+     const view = currentView();
+     await post({
+       source_node_id: current, target_node_id: target,
+       yaw: pending.yaw, pitch: pending.pitch,
+       arrow_label: $('arrow-label').value.trim()
+     });
 
-        if ($('return-arrow').checked) {
-          let backYaw = pending.yaw + 180;
-          if (backYaw > 180) backYaw -= 360;
-        const dir = $('direction-select').value;
-        await post({
-          source_node_id: current, target_node_id: target,
-          yaw: pending.yaw, pitch: pending.pitch,
-          arrow_label: $('arrow-label').value.trim(),
-          direction: dir
-        });
-        }
+     if ($('return-arrow').checked) {
+       let backYaw = pending.yaw + 180;
+       if (backYaw > 180) backYaw -= 360;
+       const here = nodes.find(n => n.node_id === current).node_name;
+       await post({
+         source_node_id: target, target_node_id: current,
+         yaw: round1(backYaw), pitch: pending.pitch,
+         arrow_label: 'Back to ' + here
+       });
+     }
 
-        $('arrow-label').value = '';
-        await loadAll();
-        rebuild(view);
-        say('Arrow saved.', true);
-      } catch (err) { say(err.message, false); }
-    });
+     $('arrow-label').value = '';
+     await loadAll();
+     rebuild(view);
+     say('Arrow saved.', true);
+   } catch (err) { say(err.message, false); }
+ });
 
     // ---------- Save an info marker ----------
     $('marker-form').addEventListener('submit', async e => {

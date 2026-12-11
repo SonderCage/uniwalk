@@ -105,13 +105,6 @@
                   transform-origin: center; transition: transform .18s ease; }
     .nav-bubble img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
                       display: block; pointer-events: none; }
-    .nav-up .nav-bubble { border-color: #1b9e4b; }
-    .nav-down .nav-bubble { border-color: #d9730d; }
-    .nav-up .nav-bubble::after, .nav-down .nav-bubble::after {
-      position: absolute; top: -6px; right: -6px; width: 17px; height: 17px; border-radius: 50%;
-      color: #fff; font: bold 9px/13px Arial, sans-serif; text-align: center; border: 2px solid #fff; }
-    .nav-up .nav-bubble::after { content: "\25B2"; background: #1b9e4b; }
-    .nav-down .nav-bubble::after { content: "\25BC"; background: #d9730d; }
 
     .nav-label { position: absolute; left: 50%; top: 100%; margin-top: 6px; transform: translateX(-50%);
                  padding: 3px 10px; border-radius: 10px; background: rgba(0,0,0,.82); color: #fff;
@@ -295,11 +288,10 @@
       });
     }
 
-        function arrowSetup(div, args) {
-      const prefix = args.direction === 'up' ? 'Up. ' : args.direction === 'down' ? 'Down. ' : '';
+    function arrowSetup(div, args) {
       div.setAttribute('role', 'button');
       div.setAttribute('tabindex', '0');
-      div.setAttribute('aria-label', prefix + args.name);
+      div.setAttribute('aria-label', args.name);
 
       const bubble = document.createElement('span');
       bubble.className = 'nav-bubble';
@@ -307,7 +299,7 @@
         const img = new Image();
         img.alt = '';
         img.decoding = 'async';
-        img.addEventListener('error', () => img.remove());   // falls back to the plain colored circle
+        img.addEventListener('error', () => img.remove());
         img.src = args.thumb;
         bubble.append(img);
       }
@@ -333,11 +325,11 @@
             hs.clickHandlerFunc = (evt, id) => openCard(id);
             hs.clickHandlerArgs = hs.facilityId;
             hs.createTooltipFunc = markerSetup;
-            hs.createTooltipArgs = { target: hs.targetScene, name: hs.text, direction: hs.direction, thumb: hs.thumbnail };
+            hs.createTooltipArgs = { target: hs.targetScene, name: hs.text, thumb: hs.thumbnail };
           } else if (hs.targetScene) {                  // direction arrow
             hs.clickHandlerFunc = () => viewer.loadScene(hs.targetScene);
             hs.createTooltipFunc = arrowSetup;
-            hs.createTooltipArgs = { target: hs.targetScene, name: hs.text, direction: hs.direction };
+            hs.createTooltipArgs = { target: hs.targetScene, name: hs.text, thumb: hs.thumbnail };
           }
         });
       });
